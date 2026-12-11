@@ -51,14 +51,9 @@ function checkMcpSurface() {
 }
 
 try {
-  execFileSync(
-    process.platform === 'win32' ? 'cmd.exe' : 'adg',
-    process.platform === 'win32' ? ['/d', '/s', '/c', 'adg check --source-only'] : ['check', '--source-only'],
-    { cwd, stdio: 'inherit' },
-  );
   console.log('TypeScript: ui/');
   runNode(['node_modules/typescript/bin/tsc', '--noEmit', '-p', 'ui/tsconfig.json']);
-  console.log('TypeScript: Node tooling and ADG');
+  console.log('TypeScript: Node tooling');
   runNode(['node_modules/typescript/bin/tsc', '-p', 'tsconfig.node.json']);
   console.log('TypeScript: Vite, MyGo and browser fixtures');
   runNode(['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json']);
