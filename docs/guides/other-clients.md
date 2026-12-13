@@ -24,6 +24,8 @@ Use Custom when your client is not listed. Multiple connections of the same kind
 
 In ARC, choose Add control source → Antigravity to install the plugin and start the local connection. Restart Antigravity and open a new conversation. You can also install the bundled plugin with `arc cli plugin install antigravity`.
 
+The bundled plugin provides `/arc` for direct local coding and verification dispatch, and explicit `/swarm-arc` for lightweight Swarm UI boards with scoped guardrails while leaving Antigravity’s native `/swarm` untouched.
+
 ARC returns task receipts to the current Antigravity conversation automatically. Dispatch with `purpose: "task"` and omit `notify`. Follow the receipt’s `next` action when push is unavailable. Register a `coordination_session` from the conversation to receive peer messages. See [Antigravity notification targets](../reference/tools.md#antigravity-notification-targets).
 
 ## Limits

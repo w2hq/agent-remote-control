@@ -24,6 +24,8 @@ Bearer 连接把入口令牌填到客户端的 `Authorization: Bearer <token>` �
 
 在 ARC 中选择添加控制源 → Antigravity，安装插件并启动本地连接。重启 Antigravity 后打开新会话。也可以用 `arc cli plugin install antigravity` 安装内置插件。
 
+内置插件提供用于直接派发编码与独立验证的 `/arc`，以及显式触发的 `/swarm-arc` 轻量 Swarm 看板工作流（通过作用域钩子守卫轻模型与 ARC 委托，不影响 Antigravity 原生 `/swarm`）。
+
 ARC 会自动把任务回执送回当前 Antigravity 会话。正常派发使用 `purpose: "task"`，省略 `notify`。暂时无法推送时，按回执中的 `next` 操作继续等待。在接收消息的会话中注册 `coordination_session`，即可接收协作消息。详见 [Antigravity 通知目标](../../reference/tools.md#antigravity-notification-targets)。
 
 ## 限制

@@ -1,7 +1,7 @@
 # Agent Remote Control
 
-Keep small, deterministic edits native when the relevant files and verification steps are already in context. Use /arc for substantial multi-file coding, deep audits of unfamiliar code, iterative build or environment debugging, and independent verification. Select the execution Agent using ARC's live dispatch_policy and follow the repository's lane rules.
+Keep small, deterministic edits (1-4 core source files plus matching tests or docs) and warm-context tasks native, along with planning, lightweight read-only triage, and browser, GUI, or session-MCP work. Use /arc for heavy multi-module coding (>= 5 core source files), deep audits of unfamiliar code (>= 10 files), iterative build or environment debugging, parallel multi-lane work without a board, and independent cross-review or full regression. Select the execution Agent from ARC's live dispatch_policy, follow repository lane rules, and never tight-loop poll ARC tasks.
 
 For Codex dispatches, omit `mode`, `networkAccess`, and native sandbox, permission profile, and approval policy overrides unless the user explicitly requests a permission change. Let new Desktop chats inherit Desktop permissions and follow-ups keep the chat's permissions. Express work scope through the project and task instructions.
 
-Preserve Antigravity's native /swarm. Get explicit user authorization for the task or defined scope before dispatching or resuming Claude Code CLI.
+Preserve Antigravity's native /swarm untouched. Guide users who want a lightweight ARC-backed Swarm UI board to invoke /swarm-arc explicitly; hooks.json guards `swarm add` only inside /swarm-arc sessions. Get explicit user authorization for the task or defined scope before dispatching or resuming Claude Code CLI. If ARC is unavailable after retry, finish small local wrap-ups natively, and pause broad cross-module refactors (>= 5 core source files) to ask the user to restore ARC.

@@ -208,6 +208,9 @@ func runCLI(ctx context.Context, arguments []string, stdin io.Reader, stdout, st
 	if slices.Equal(args, []string{"local-hook", "antigravity"}) {
 		return runAntigravityLocalHook(ctx, stdin, stdout)
 	}
+	if slices.Equal(args, []string{"local-hook", "antigravity-swarm"}) {
+		return runAntigravitySwarmHook(ctx, stdin, stdout)
+	}
 	if len(args) == 3 && args[0] == "plugin" && args[2] == "antigravity" {
 		args = []string{args[0], args[1], "--target", args[2]}
 	}

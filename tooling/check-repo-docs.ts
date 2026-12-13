@@ -94,13 +94,15 @@ try {
   if (!statSync(path.join(path.dirname(pluginPath), required.logo), { throwIfNoEntry: false })?.isFile()) {
     failures.push(`${pluginManifest}: missing ${required.logo}.`);
   }
+  const prompts = Array.isArray(plugin.suggestedPrompts) ? plugin.suggestedPrompts : [];
   if (
-    !Array.isArray(plugin.suggestedPrompts) ||
-    plugin.suggestedPrompts.length !== 2 ||
-    plugin.suggestedPrompts.some((prompt: string) => typeof prompt !== 'string' || !/^\/arc\s+\S/.test(prompt)) ||
-    new Set(plugin.suggestedPrompts).size !== 2
+    prompts.length !== 3 ||
+    new Set(prompts).size !== 3 ||
+    prompts.slice(0, 2).some((prompt: string) => typeof prompt !== 'string' || !/^\/arc\s+\S/.test(prompt)) ||
+    typeof prompts[2] !== 'string' ||
+    !/^\/swarm-arc\s+\S/.test(prompts[2])
   ) {
-    failures.push(`${pluginManifest}: suggestedPrompts must contain two distinct /arc prompts.`);
+    failures.push(`${pluginManifest}: suggestedPrompts must contain two /arc prompts and one /swarm-arc prompt.`);
   }
 } catch (error) {
   failures.push(`${pluginManifest}: ${error instanceof Error ? error.message : String(error)}`);
@@ -108,10 +110,40 @@ try {
 for (const [name, limit] of [
   ['rules/AGENTS.md', 1500],
   ['skills/arc/SKILL.md', 3500],
+  ['skills/swarm-arc/SKILL.md', 3500],
 ] as const) {
   const asset = path.join(path.dirname(pluginPath), name);
   const size = statSync(asset, { throwIfNoEntry: false })?.size;
   if (!size || size > limit) failures.push(`${asset}: expected 1 to ${limit} bytes.`);
+}
+const swarmSkill = path.join(path.dirname(pluginPath), 'skills/swarm-arc/SKILL.md');
+if (existsSync(swarmSkill)) {
+  const swarmFrontmatter = readFileSync(swarmSkill, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '';
+  if (!/^name:\s*swarm-arc$/m.test(swarmFrontmatter) || !/^disable-model-invocation:\s*true$/m.test(swarmFrontmatter)) {
+    failures.push(`${swarmSkill}: frontmatter must declare name: swarm-arc and disable-model-invocation: true.`);
+  }
+}
+const hooksPath = path.join(path.dirname(pluginPath), 'hooks.json');
+try {
+  const hooks = JSON.parse(readFileSync(hooksPath, 'utf8'));
+  const hasReceiptHook = hooks['arc-local-receipts']?.PreToolUse?.some(
+    (entry: { hooks?: { type?: string; command?: string }[] }) =>
+      entry.hooks?.some((hook) => hook.type === 'command' && hook.command === 'arc cli local-hook antigravity'),
+  );
+  const hasSwarmPreInvocation = hooks['swarm-arc-guard']?.PreInvocation?.some(
+    (hook: { type?: string; command?: string }) =>
+      hook.type === 'command' && hook.command === 'arc cli local-hook antigravity-swarm',
+  );
+  const hasSwarmPreToolUse = hooks['swarm-arc-guard']?.PreToolUse?.some(
+    (entry: { matcher?: string; hooks?: { type?: string; command?: string }[] }) =>
+      entry.matcher === '.*swarm.*' &&
+      entry.hooks?.some((hook) => hook.type === 'command' && hook.command === 'arc cli local-hook antigravity-swarm'),
+  );
+  if (!hasReceiptHook || !hasSwarmPreInvocation || !hasSwarmPreToolUse) {
+    failures.push(`${hooksPath}: must register arc-local-receipts and swarm-arc-guard hooks.`);
+  }
+} catch (error) {
+  failures.push(`${hooksPath}: ${error instanceof Error ? error.message : String(error)}`);
 }
 
 const cliSource = readFileSync(path.join(root, 'internal/core/cli.go'), 'utf8');

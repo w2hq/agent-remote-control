@@ -13,5 +13,27 @@
         ]
       }
     ]
+  },
+  "swarm-arc-guard": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "arc cli local-hook antigravity-swarm",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": ".*swarm.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "arc cli local-hook antigravity-swarm",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
   }
 }

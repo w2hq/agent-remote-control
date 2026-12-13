@@ -273,25 +273,43 @@ func legacyAntigravityConfig(file string) (object, error) {
 	return config, nil
 }
 
+func rewriteAntigravityHookList(hooks []any, executableCommand, suffix string) error {
+	expected := "arc " + suffix
+	if len(hooks) != 1 || field(hooks[0], "command") != expected {
+		return fmt.Errorf("Invalid bundled Antigravity hook command: expected %s", expected)
+	}
+	obj(hooks[0])["command"] = executableCommand + " " + suffix
+	return nil
+}
+
 func stageAntigravityHooks(stage, executable string) error {
 	path := filepath.Join(stage, "hooks.json")
 	value, err := localConfiguration(path)
 	if err != nil {
 		return err
 	}
-	matchers := arr(field(field(value, "arc-local-receipts"), "PreToolUse"))
-	if len(matchers) != 1 {
-		return errors.New("Invalid bundled Antigravity hook matcher")
-	}
-	hooks := arr(field(matchers[0], "hooks"))
-	if len(hooks) != 1 || field(hooks[0], "command") != "arc cli local-hook antigravity" {
-		return errors.New("Invalid bundled Antigravity hook command")
-	}
 	command := "'" + strings.ReplaceAll(executable, "'", "'\\''") + "'"
 	if operatingSystem == "windows" {
 		command = `"` + executable + `"`
 	}
-	obj(hooks[0])["command"] = command + " cli local-hook antigravity"
+	receiptMatchers := arr(field(field(value, "arc-local-receipts"), "PreToolUse"))
+	if len(receiptMatchers) != 1 {
+		return errors.New("Invalid bundled Antigravity hook matcher")
+	}
+	if err := rewriteAntigravityHookList(arr(field(receiptMatchers[0], "hooks")), command, "cli local-hook antigravity"); err != nil {
+		return err
+	}
+	swarmHook := field(value, "swarm-arc-guard")
+	if err := rewriteAntigravityHookList(arr(field(swarmHook, "PreInvocation")), command, "cli local-hook antigravity-swarm"); err != nil {
+		return err
+	}
+	swarmMatchers := arr(field(swarmHook, "PreToolUse"))
+	if len(swarmMatchers) != 1 {
+		return errors.New("Invalid bundled Antigravity swarm hook matcher")
+	}
+	if err := rewriteAntigravityHookList(arr(field(swarmMatchers[0], "hooks")), command, "cli local-hook antigravity-swarm"); err != nil {
+		return err
+	}
 	return save(path, value)
 }
 
