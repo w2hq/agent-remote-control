@@ -7,7 +7,7 @@ import { TaskReceiptHistory } from './TaskNeedsYou';
 import { TaskMessage } from './timeline/TaskPresentation';
 import { ChangedFiles } from './TaskChanges';
 import TaskOutcome from './TaskOutcome';
-import { memo, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
   Brain,
@@ -38,7 +38,7 @@ import type { AgentActivitySession, AgentTimelineEntry, DispatchSummary, TurnTim
 import { activityApprovals } from '../state/activity';
 import { icons, name, orderedAgents } from '../state/agents';
 import { interactionKey } from '../state/activityModel';
-import { entryDuration, timelineGroups, turnDuration, type TimelineGroup } from '../state/timelineGroups';
+import { entryDuration, turnDuration, type TimelineGroup } from '../state/timelineGroups';
 import { BrandMark, Button, Icon, IconButton } from './ui';
 import { SourceBadge, dispatchSourceLabel } from './activity';
 import { PhaseLabel } from './ui/TaskPhase';
@@ -699,7 +699,7 @@ type TurnProps = {
   continuing?: boolean;
 };
 const sameEntries = (a: readonly AgentTimelineEntry[], b: readonly AgentTimelineEntry[]) =>
-  a.length === b.length && a.every((entry, index) => entry === b[index]);
+  a === b || (a.length === b.length && a.every((entry, index) => entry === b[index]));
 function sameTurn(a: TurnProps, b: TurnProps) {
   return (
     !a.live &&
@@ -747,7 +747,7 @@ const TurnCard = memo(function TurnCard({
   const pending = live && pendingSessions(agent, session, group.entries, submissions).length > 0;
   const state = presentTaskState(status, live, pending);
   const outcomeIcon = state === 'failed' ? CircleX : state === 'interrupted' ? CirclePause : CircleCheck;
-  const projection = projectTurn(group.entries, state);
+  const projection = useMemo(() => projectTurn(group.entries, state), [group.entries, state]);
   const { prompt, final, rows, activity } = projection;
   const duration = turnDuration(
     group.entries,
@@ -765,14 +765,23 @@ const TurnCard = memo(function TurnCard({
       (session.selectedTurnId ? group.turnId === session.selectedTurnId : latest) ||
       pending ||
       (expanded.turn ?? false);
-  const visibleRows = rows.filter(
-    (row) =>
-      row.kind !== 'entry' ||
-      !(pending && row.entry.type === 'interaction' && !row.entry.response && row.entry.status !== 'completed'),
+  const visibleRows = useMemo(
+    () =>
+      pending
+        ? rows.filter(
+            (row) =>
+              row.kind !== 'entry' ||
+              !(row.entry.type === 'interaction' && !row.entry.response && row.entry.status !== 'completed'),
+          )
+        : rows,
+    [rows, pending],
   );
-  const newestNarration = [...group.entries].reverse().find((entry) => entry.type === 'text');
+  const newestNarration = useMemo(
+    () => [...group.entries].reverse().find((entry) => entry.type === 'text'),
+    [group.entries],
+  );
   const blocks: ReactNode[] = [];
-  for (let i = 0; i < visibleRows.length; i++) {
+  for (let i = 0; turnOpen && i < visibleRows.length; i++) {
     const row = visibleRows[i];
     if (row.kind !== 'tools') {
       blocks.push(
@@ -940,7 +949,7 @@ const TurnCard = memo(function TurnCard({
 }, sameTurn);
 export default function TimelineEntries({
   narrow,
-  entries,
+  groups,
   agent,
   session,
   now,
@@ -955,7 +964,7 @@ export default function TimelineEntries({
   continuing,
 }: {
   narrow?: boolean;
-  entries: AgentTimelineEntry[];
+  groups: readonly TimelineGroup[];
   agent: string;
   session: AgentActivitySession & { selectedTurnId?: string };
   now: number;
@@ -969,7 +978,6 @@ export default function TimelineEntries({
   onRetry?: () => void;
   continuing?: boolean;
 }) {
-  const groups = timelineGroups(entries);
   return (
     <TimelineResources agent={agent} id={session.id}>
       {groups.map((group, index) => {

@@ -114,13 +114,21 @@ func listControlSources() ([]any, error) {
 	return slices.DeleteFunc(rows, isBuiltinLocalSource), nil
 }
 
-func decorateSourceLabels(value any, rows []any) {
+func sourceLabelIndex(rows []any) map[string]object {
 	labels := map[string]object{}
 	for _, row := range rows {
 		if id, ok := field(row, "id").(string); ok {
 			labels[id] = obj(row)
 		}
 	}
+	return labels
+}
+
+func decorateSourceLabels(value any, rows []any) {
+	decorateSourceLabelIndex(value, sourceLabelIndex(rows))
+}
+
+func decorateSourceLabelIndex(value any, labels map[string]object) {
 	var visit func(any)
 	visit = func(value any) {
 		switch value := value.(type) {

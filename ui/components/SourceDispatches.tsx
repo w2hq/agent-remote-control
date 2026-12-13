@@ -1,4 +1,4 @@
-import { refreshTaskExecution, taskExecution, taskExecutions } from '../state/taskExecution';
+import { scheduleTaskReconciliation, taskExecution, taskExecutions } from '../state/taskExecution';
 import { executionStatus, terminalState } from '../state/taskExecutionModel';
 import { taskState } from '../state/taskProjection';
 import { pendingSessions } from '../state/taskInteractions';
@@ -94,11 +94,9 @@ export default function SourceDispatches({ sourceId }: { sourceId: string }) {
     .filter((row): row is readonly [string, string, string | undefined] => !!row[1]);
   const identityKey = JSON.stringify(identities);
   useEffect(() => {
-    let stopped = false,
-      reading = false;
-    const read = async () => {
-      if (reading || document.hidden) return;
-      reading = true;
+    let stopped = false;
+    const read = () => {
+      if (stopped || document.hidden) return;
       const missing = [
         ...new Map(
           identities
@@ -109,14 +107,24 @@ export default function SourceDispatches({ sourceId }: { sourceId: string }) {
             .map(([agent, id]) => [JSON.stringify([agent, id]), [agent, id] as const]),
         ).values(),
       ];
-      for (let i = 0; i < missing.length && !stopped; i += 4)
-        await Promise.all(
-          missing.slice(i, i + 4).map(([agent, id]) => refreshTaskExecution(agent, id).catch(() => {})),
+      for (const [agent, id] of missing)
+        scheduleTaskReconciliation(
+          agent,
+          id,
+          'source',
+          () =>
+            !stopped &&
+            identities.some(
+              ([a, i, turn]) =>
+                a === agent &&
+                i === id &&
+                !!turn &&
+                !terminalState(taskState(executionStatus(taskExecution(agent, id), turn), false)),
+            ),
         );
-      reading = false;
     };
-    void read();
-    const timer = setInterval(() => void read(), 10000);
+    read();
+    const timer = setInterval(read, 10000);
     return () => {
       stopped = true;
       clearInterval(timer);
@@ -159,7 +167,7 @@ export default function SourceDispatches({ sourceId }: { sourceId: string }) {
                   t('taskRequest');
                 const canOpen = !!id && !!record.turnId;
                 const snapshotError =
-                  record.error?.code?.startsWith('DESKTOP_SNAPSHOT_') ||
+                  (typeof record.error?.code === 'string' && record.error.code.startsWith('DESKTOP_SNAPSHOT_')) ||
                   record.error?.message === 'DESKTOP_SNAPSHOT_TIMEOUT';
                 const submission = [
                   'awaitingApproval',

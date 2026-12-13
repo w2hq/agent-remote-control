@@ -4,6 +4,8 @@ import (
 	"context"
 	"maps"
 	"slices"
+
+	"github.com/whzxc/agent-remote-control/internal/canonjson"
 )
 
 func taskEntryHeadline(item object) string {
@@ -32,7 +34,15 @@ func (t *taskTimeline) evidence(turn *string) []any {
 	return rows
 }
 
-func taskTrackingSummaries(session string, native map[string]object) map[string]object {
+func taskTrackingSourceLabels() map[string]object {
+	sources, err := coordinationSourceAuthorities()
+	if err != nil {
+		return nil
+	}
+	return sourceLabelIndex(sources)
+}
+
+func taskTrackingSummaries(session string, native map[string]object, labels map[string]object) map[string]object {
 	summaries := maps.Clone(native)
 	if summaries == nil {
 		summaries = map[string]object{}
@@ -43,8 +53,9 @@ func taskTrackingSummaries(session string, native map[string]object) map[string]
 		if turn == "" {
 			continue
 		}
-		row := clone(record)
-		taskTrackingDecorateSource(obj(row["origin"]))
+		row := maps.Clone(record)
+		row["origin"] = clone(obj(record["origin"]))
+		decorateSourceLabelIndex(obj(row["origin"]), labels)
 		delete(summaries, turn)
 		if summary := dispatchSummary(row); summary != nil {
 			summaries[turn] = summary
@@ -57,9 +68,14 @@ func (t *taskTimeline) response(session string, after uint64) object {
 	entries := []object{}
 	truncated := false
 	for index, raw := range t.Entries {
-		truncated = truncated || raw["truncated"] == true
-		for _, key := range []string{"input", "output", "summary", "error"} {
-			truncated = truncated || field(raw[key], "truncated") == true
+		if !truncated {
+			truncated = raw["truncated"] == true
+			for _, key := range []string{"input", "output", "summary", "error"} {
+				if truncated {
+					break
+				}
+				truncated = field(raw[key], "truncated") == true
+			}
 		}
 		if uintOr(raw["cursor"], 0) > after {
 			row := clone(raw)
@@ -80,7 +96,8 @@ func (t *taskTimeline) response(session string, after uint64) object {
 		coverage["state"], coverage["reason"] = "partial", "native-observation-lost; refreshed history does not restore a live subscription"
 	}
 	value := object{"sessionId": session, "status": t.Status, "entries": entries, "cursor": t.Revision, "coverage": coverage, "executionEvidence": t.executionEvidence()}
-	summaries := taskTrackingSummaries(session, t.TurnDispatchSummaries)
+	labels := taskTrackingSourceLabels()
+	summaries := taskTrackingSummaries(session, t.TurnDispatchSummaries, labels)
 	if summary := summaries[t.Turn]; summary != nil {
 		value["dispatchSummary"] = summary
 	}
@@ -103,8 +120,12 @@ func (t *taskTimeline) response(session string, after uint64) object {
 	if len(t.TurnTimings) > 0 {
 		value["turnTimings"] = t.TurnTimings
 	}
-	value["snapshotHash"] = hash([]byte(wire(object{"entries": t.Entries, "status": t.Status, "turnLifecycles": t.TurnLifecycles, "turnTimings": t.TurnTimings, "coverage": coverage})))
-	taskTrackingDecorateSource(value)
+	digest, err := canonjson.Marshal(object{"entries": t.Entries, "status": t.Status, "turnLifecycles": t.TurnLifecycles, "turnTimings": t.TurnTimings, "coverage": coverage})
+	if err != nil {
+		panic(err)
+	}
+	value["snapshotHash"] = hash(digest)
+	decorateSourceLabelIndex(value, labels)
 	return value
 }
 
@@ -161,7 +182,7 @@ func (t *taskTimeline) session(id string, info object, source string, pending ob
 		"startedAt": info["startedAt"], "phaseSince": info["startedAt"], "timeline": true, "turnId": turn, "turnStartedAt": t.TurnStartedAt, "turnCount": len(turns),
 		"fallbackHeadline": fallback, "recentContent": recent, "recentSteps": steps}
 	if source != "transcript" {
-		if summary := taskTrackingSummaries(id, t.TurnDispatchSummaries)[t.Turn]; summary != nil {
+		if summary := taskTrackingSummaries(id, t.TurnDispatchSummaries, taskTrackingSourceLabels())[t.Turn]; summary != nil {
 			result["dispatchSummary"] = summary
 		}
 	}

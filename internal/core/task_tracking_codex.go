@@ -288,6 +288,7 @@ func (t *taskTimeline) backfillCodex(thread any, timings, configurations map[str
 			}
 		}
 	}
+	t.invalidateEntryIndex()
 	slices.SortStableFunc(t.Entries, func(a, b object) int {
 		return cmp.Compare(uintOr(a["position"], ^uint64(0)), uintOr(b["position"], ^uint64(0)))
 	})

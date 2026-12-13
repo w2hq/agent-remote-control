@@ -299,7 +299,16 @@ export default function AgentPanel({
           )}
         </div>
         {session && (
-          <div className="agent-panel-view dialog-swap" key={`${agent.agent}:${session.id}`}>
+          <div
+            className="agent-panel-view dialog-swap"
+            key={JSON.stringify([
+              agent.agent,
+              session.id,
+              session.selectedTurnId,
+              session.source,
+              session.conversation,
+            ])}
+          >
             <ActivityTimeline
               backLabel={back?.label}
               resizable
