@@ -1,5 +1,30 @@
 [
   {
+    "section": "features",
+    "en": "ARC can now recover the outcome and receipt of a hosted Agent turn after an interrupted write or restart when the journal confirms what happened. For an ended host, inspect the recovery plan with `agent_reconcile_plan` and apply it with `agent_reconcile` without resending the prompt.",
+    "zh-CN": "写入中断或重启后，如果日志足以确认托管 Agent 的执行结果，ARC 现在可以恢复任务状态和回执。对于已退出的宿主进程，可先用 `agent_reconcile_plan` 查看恢复方案，再用 `agent_reconcile` 执行恢复，无需重新发送提示词。"
+  },
+  {
+    "section": "improvements",
+    "en": "Active Codex tasks now show recent timeline entries first. You can still load earlier history on demand. ARC also shares duplicate timeline reads and limits background requests so they compete less with the task you open.",
+    "zh-CN": "打开运行中的 Codex 任务时，时间线会先显示最近的记录，仍可按需加载更早的历史。ARC 会合并重复读取请求并限制后台并发，减少打开任务时的等待。"
+  },
+  {
+    "section": "fixes",
+    "en": "Fixed missing previews on older task cards in long conversations and a blank source panel when a dispatch returned a numeric error code.",
+    "zh-CN": "修复长会话中早期任务卡片预览为空，以及派发记录包含数字错误码时来源面板白屏的问题。"
+  },
+  {
+    "section": "fixes",
+    "en": "Fixed a race that could report a gap in a complete journal during streaming. On Windows, ARC also retries file replacements when another process briefly holds the file.",
+    "zh-CN": "修复流式输出期间可能将连续日志误判为缺失的问题。Windows 上遇到文件被短暂占用时，ARC 也会自动重试替换文件。"
+  },
+  {
+    "section": "fixes",
+    "en": "Restored the weekly Claude Code usage display when `/usage` includes a day marker such as `day 6 of 7`.",
+    "zh-CN": "修复 Claude Code 的 `/usage` 包含 `day 6 of 7` 等天数信息时，周额度用量不显示的问题。"
+  },
+  {
     "section": "fixes",
     "en": "Reduced idle CPU and disk use by preventing connection heartbeats from triggering a full rescan of notification bindings. Pending deliveries still resume after a restart.",
     "zh-CN": "修复连接心跳触发通知绑定全量重扫的问题，降低空闲时的 CPU 占用和磁盘读取。重启后仍会恢复待投递通知。"
