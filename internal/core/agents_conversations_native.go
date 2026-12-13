@@ -79,9 +79,20 @@ func nativeTranscriptSidechain(path string, records []object) bool {
 
 func nativeTranscriptRead(ctx context.Context, file *os.File, start, length int64, prefixPartial, suffixPartial bool) ([]object, error) {
 	reader := io.NewSectionReader(file, start, length)
-	data, err := io.ReadAll(reader)
-	if err != nil {
-		return nil, err
+	var data []byte
+	if length >= 0 && length <= agentNativeHistoryTail {
+		data = make([]byte, int(length))
+		n, err := io.ReadFull(reader, data)
+		if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+			return nil, err
+		}
+		data = data[:n]
+	} else {
+		var err error
+		data, err = io.ReadAll(reader)
+		if err != nil {
+			return nil, err
+		}
 	}
 	cost := currentRuntimeCost(ctx)
 	if cost != nil {
@@ -266,8 +277,7 @@ func scanNativeAgentConversation(ctx context.Context, agent, path string) object
 	return row
 }
 
-func nativeAgentConversationFiles(ctx context.Context, agent string) []nativeConversationFile {
-	result := []nativeConversationFile{}
+func visitNativeAgentConversations(ctx context.Context, agent, target string, visit func(nativeConversationFile)) {
 	visited := map[string]bool{}
 	for _, dir := range nativeAgentTranscriptRoots(agent) {
 		_ = filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
@@ -291,18 +301,44 @@ func nativeAgentConversationFiles(ctx context.Context, agent string) []nativeCon
 				return nil
 			}
 			visited[path] = true
-			if row := scanNativeAgentConversation(ctx, agent, path); row != nil {
-				result = append(result, nativeConversationFile{path, row})
+			// Why: a valid Claude filename fixes the session ID; nonstandard names still require metadata.
+			if agent == "claude" && target != "" {
+				id := strings.TrimSuffix(entry.Name(), filepath.Ext(path))
+				if uuid.Validate(id) == nil && id != target {
+					return nil
+				}
+			}
+			if row := scanNativeAgentConversation(ctx, agent, path); row != nil && (target == "" || row["id"] == target) {
+				visit(nativeConversationFile{path, row})
 			}
 			return nil
 		})
 	}
-	slices.SortFunc(result, func(a, b nativeConversationFile) int {
-		if order := strings.Compare(text(b.row, "updatedAt"), text(a.row, "updatedAt")); order != 0 {
-			return order
+}
+
+func compareNativeAgentFiles(a, b nativeConversationFile) int {
+	if order := strings.Compare(text(b.row, "updatedAt"), text(a.row, "updatedAt")); order != 0 {
+		return order
+	}
+	return strings.Compare(a.path, b.path)
+}
+
+func findNativeAgentConversation(ctx context.Context, agent, id string) (nativeConversationFile, bool) {
+	var best nativeConversationFile
+	visitNativeAgentConversations(ctx, agent, id, func(file nativeConversationFile) {
+		if best.row == nil || compareNativeAgentFiles(file, best) < 0 {
+			best = file
 		}
-		return strings.Compare(a.path, b.path)
 	})
+	return best, best.row != nil
+}
+
+func nativeAgentConversationFiles(ctx context.Context, agent string) []nativeConversationFile {
+	result := []nativeConversationFile{}
+	visitNativeAgentConversations(ctx, agent, "", func(file nativeConversationFile) {
+		result = append(result, file)
+	})
+	slices.SortFunc(result, compareNativeAgentFiles)
 	seen := map[string]bool{}
 	return slices.DeleteFunc(result, func(file nativeConversationFile) bool {
 		id := text(file.row, "id")

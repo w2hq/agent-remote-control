@@ -85,6 +85,11 @@ func readNativeAgentOperation(ctx context.Context, r operationRequest) (any, err
 			return nil, err
 		}
 	}
+	for _, key := range []string{"error", "reattachError", "consumerFault"} {
+		if out[key] != nil {
+			out[key] = redactRecoveryErrorValue(out[key])
+		}
+	}
 	return out, nil
 }
 
@@ -100,10 +105,21 @@ func listNativeAgentOperation(ctx context.Context, r operationRequest) (any, err
 			continue
 		}
 		row := selectFields(task, "taskId", "turnId", "agent", "sessionId", "title", "cwd", "status", "processState", "updatedAt", "createdAt", "archived")
-		row["runtimeStatus"] = agentTurnRuntime(task)
+		row["runtimeStatus"] = agentTurnRuntimeWithHost(&r.service.agents, task)
 		rows = append(rows, row)
 	}
 	return object{"tasks": rows[:min(len(rows), int(min(uintOr(r.args["limit"], 100), 200)))], "observedAt": now()}, nil
+}
+
+func (s *service) nativeAgentTimelineTask(agent, taskID string) (object, []byte, error) {
+	if process := s.agents.process(taskID); process != nil {
+		return process.timelineSnapshot(agent)
+	}
+	task, err := s.nativeAgentTask(agent, taskID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nativeAgentTimelineFields(task), nativeAgentTrackingBytes(task), nil
 }
 
 func nativeAgentTimeline(ctx context.Context, s *service, args object) (object, error) {
@@ -116,7 +132,7 @@ func nativeAgentTimeline(ctx context.Context, s *service, args object) (object, 
 	if !nativeAgentReadAllowed(ctx, agent, taskID) {
 		return nil, errors.New("TASK_NOT_FOUND")
 	}
-	task, err := s.nativeAgentTask(agent, taskID)
+	task, tracking, err := s.nativeAgentTimelineTask(agent, taskID)
 	if agent == "antigravity" && ctx.Value(&peerControlKey) == nil {
 		session := ""
 		if err != nil {
@@ -132,17 +148,15 @@ func nativeAgentTimeline(ctx context.Context, s *service, args object) (object, 
 	}
 	if err != nil {
 		if err.Error() == "TASK_NOT_FOUND" && ctx.Value(&peerControlKey) == nil {
-			for _, external := range nativeAgentConversationFiles(ctx, agent) {
-				if external.row["id"] == taskID {
-					return nativeAgentTranscriptTimeline(ctx, external)
-				}
+			if external, found := findNativeAgentConversation(ctx, agent, taskID); found {
+				return nativeAgentTranscriptTimeline(ctx, external)
 			}
 		}
 		return nil, err
 	}
 	var timeline taskTimeline
-	if tracking := obj(task["tracking"]); tracking != nil {
-		if err := unmarshalJSON([]byte(wire(tracking)), &timeline); err != nil {
+	if tracking != nil {
+		if err := unmarshalJSON(tracking, &timeline); err != nil {
 			return nil, err
 		}
 	}

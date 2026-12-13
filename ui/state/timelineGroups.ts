@@ -3,9 +3,8 @@ import type { AgentTimelineEntry, TurnTiming } from '../types.ts';
 export type TimelineGroup = { id: string; turnId?: string; entries: AgentTimelineEntry[] };
 export function timelineGroups(entries: readonly AgentTimelineEntry[]): TimelineGroup[] {
   const groups = new Map<string, TimelineGroup>();
-  const fallback = !entries.some((entry) => entry.turnId);
   for (const entry of entries) {
-    const turnId = fallback ? undefined : entry.turnId || undefined;
+    const turnId = entry.turnId || undefined;
     const id = turnId ? `turn:${turnId}` : 'turn:session';
     const group = groups.get(id) ?? { id, turnId, entries: [] };
     group.entries.push(entry);
@@ -42,9 +41,16 @@ export function turnDuration(
 ) {
   const prompt = entries.find((entry) => entry.type === 'user');
   const start = Date.parse(timing?.startedAt || startedAt || prompt?.startedAt || '');
-  const ends = entries.map((entry) => Date.parse(entry.endedAt || '')).filter(Number.isFinite);
   const recordedEnd = Date.parse(timing?.endedAt || '');
-  const end = live ? now : Number.isFinite(recordedEnd) ? recordedEnd : ends.length ? Math.max(...ends) : NaN;
+  let end = live ? now : recordedEnd;
+  if (!live && !Number.isFinite(recordedEnd)) {
+    let latest = -Infinity;
+    for (const entry of entries) {
+      const candidate = Date.parse(entry.endedAt || '');
+      if (Number.isFinite(candidate)) latest = Math.max(latest, candidate);
+    }
+    end = latest;
+  }
   return Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, end - start) : undefined;
 }
 export function timelineDuration(
@@ -55,7 +61,17 @@ export function timelineDuration(
   timings: Record<string, TurnTiming> = {},
   startedAt?: string | null,
 ) {
-  const groups = timelineGroups(entries);
+  return groupedTimelineDuration(timelineGroups(entries), now, running, currentTurn, timings, startedAt);
+}
+
+export function groupedTimelineDuration(
+  groups: readonly TimelineGroup[],
+  now: number,
+  running: boolean,
+  currentTurn?: string | null,
+  timings: Record<string, TurnTiming> = {},
+  startedAt?: string | null,
+) {
   const turns = new Map(groups.map((group) => [group.turnId ?? '', group.entries]));
   for (const turn of Object.keys(timings)) if (!turns.has(turn)) turns.set(turn, []);
   const liveId = currentTurn || groups.at(-1)?.turnId || '';

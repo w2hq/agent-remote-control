@@ -2,6 +2,7 @@ package core
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -172,8 +173,14 @@ func scanAntigravityTranscript(ctx context.Context, file string, accept func(obj
 		if err != nil {
 			return true, err
 		}
-		if strings.TrimSpace(string(line)) == "" {
+		if cost := currentRuntimeCost(ctx); cost != nil {
+			cost.read.Add(uint64(len(line)))
+		}
+		if len(bytes.TrimSpace(line)) == 0 {
 			continue
+		}
+		if cost := currentRuntimeCost(ctx); cost != nil {
+			cost.parsed.Add(uint64(len(line)))
 		}
 		step := object{}
 		if decodeObject(line, &step) != nil || step == nil {
@@ -185,6 +192,48 @@ func scanAntigravityTranscript(ctx context.Context, file string, accept func(obj
 }
 
 func antigravityNativeConversation(ctx context.Context, file, session string, modified time.Time) (object, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	before, err := readStamp(file)
+	if err != nil || before == nil || !samePointer(before.Modified, stampTime(modified)) {
+		return scanAntigravityNativeConversation(ctx, file, session, modified)
+	}
+	key := [2]string{"antigravity", file}
+	nativeConversationMetadataCache.Lock()
+	entry := nativeConversationMetadataCache.rows[key]
+	nativeConversationMetadataCache.Unlock()
+	if entry.row != nil && text(entry.row, "id") == session && stampSame(entry.stamp, before) {
+		input, err := os.Open(file)
+		if err != nil {
+			return nil, err
+		}
+		input.Close()
+		if cost := currentRuntimeCost(ctx); cost != nil {
+			cost.hits.Add(1)
+		}
+		return clone(entry.row), nil
+	}
+	if cost := currentRuntimeCost(ctx); cost != nil {
+		cost.misses.Add(1)
+	}
+	row, err := scanAntigravityNativeConversation(ctx, file, session, modified)
+	if err != nil || ctx.Err() != nil {
+		return row, err
+	}
+	after, statErr := readStamp(file)
+	if statErr == nil && stampSame(before, after) && len(wire(row)) <= 16*1024 {
+		nativeConversationMetadataCache.Lock()
+		if nativeConversationMetadataCache.rows == nil || len(nativeConversationMetadataCache.rows) >= cacheFiles {
+			nativeConversationMetadataCache.rows = make(map[[2]string]nativeConversationMetadata)
+		}
+		nativeConversationMetadataCache.rows[key] = nativeConversationMetadata{before, clone(row)}
+		nativeConversationMetadataCache.Unlock()
+	}
+	return row, nil
+}
+
+func scanAntigravityNativeConversation(ctx context.Context, file, session string, modified time.Time) (object, error) {
 	updated := modified.UTC().Format("2006-01-02T15:04:05.000Z")
 	var prompt, reply, created string
 	var users, replies int

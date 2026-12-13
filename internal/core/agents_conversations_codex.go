@@ -223,7 +223,7 @@ func trackedCodexConversation(ctx context.Context, s *service, thread string, af
 		timeline.backfillCodex(metadata, timings, configurations, baseline, observed, now())
 		timeline.ObservationLost = timeline.Unsubscribed
 	}
-	syncTrackedNativeInteractions(&s.events, now())
+	syncTrackedNativeThreadInteractions(&s.events, thread, now())
 	for _, answer := range answers {
 		timeline.answered(answer["request"], answer["response"])
 	}

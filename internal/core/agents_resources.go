@@ -38,12 +38,9 @@ func nativeAgentResource(ctx context.Context, s *service, body object) (any, err
 		}
 		cwd = text(field(metadata, "thread"), "cwd")
 	default:
-		for _, external := range nativeAgentConversationFiles(ctx, agent) {
-			if external.row["id"] == id {
-				cwd = text(external.row, "project")
-				err = nil
-				break
-			}
+		if external, found := findNativeAgentConversation(ctx, agent, id); found {
+			cwd = text(external.row, "project")
+			err = nil
 		}
 		if err != nil && agent == "antigravity" {
 			for _, external := range listNativeAntigravity(ctx) {
