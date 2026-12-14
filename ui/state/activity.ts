@@ -7,7 +7,9 @@ import {
   rememberActivityRead,
   controlActivityBubble,
 } from './activityBubbles';
-import { resetTaskExecutions, refreshTaskExecution } from './taskExecution';
+import { resetTaskExecutions, scheduleTaskReconciliation } from './taskExecution';
+import { timelineGeneration } from './timelineRead';
+import { prewarmActivity, resetActivityPrewarm } from './activityPrewarm';
 import { taskState } from './taskProjection';
 import { terminalState } from './taskExecutionModel';
 import { agentPanel } from './overviewPanels';
@@ -36,6 +38,7 @@ export function resetActivityCore(core: string) {
     agentActivity.set({ error: '' });
     resetActivityBubbles();
     resetTaskExecutions();
+    resetActivityPrewarm();
   }
   activityCore = core;
 }
@@ -67,10 +70,15 @@ export function acceptActivity(snapshot: AgentActivitySnapshot) {
       .filter((session) => session.observed === false && !terminalState(taskState(session.status ?? undefined, false)))
       .map((session) => [agent, session.id] as const),
   );
-  void (async () => {
-    for (let i = 0; i < missing.length; i += 4)
-      await Promise.all(missing.slice(i, i + 4).map(([agent, id]) => refreshTaskExecution(agent, id).catch(() => {})));
-  })();
+  for (const [agent, id] of missing)
+    scheduleTaskReconciliation(agent, id, 'activity', () =>
+      (trackedActivity.get()[agent] ?? []).some(
+        (session) =>
+          session.id === id &&
+          session.observed === false &&
+          !terminalState(taskState(session.status ?? undefined, false)),
+      ),
+    );
   const keys = new Set(
     Object.entries(next.agents).flatMap(([agent, value]) =>
       value.sessions.filter((session) => session.interaction).map((session) => interactionKey(agent, session)),
@@ -98,16 +106,19 @@ export function startAgentActivity() {
     lastSnapshot = performance.now();
     generation++;
     acceptActivity(snapshot);
+    if (agentActivity.get().snapshot === snapshot) void prewarmActivity(snapshot);
   };
   async function read() {
     if (stopped || reading) return;
     reading = true;
     const before = generation;
+    const sourceGeneration = timelineGeneration.get();
     try {
       const snapshot = await api<AgentActivitySnapshot>('agents/activity');
-      if (!stopped && before === generation) accept(snapshot);
+      if (!stopped && before === generation && sourceGeneration === timelineGeneration.get()) accept(snapshot);
     } catch (error) {
-      if (!stopped && before === generation) agentActivity.set((old) => ({ ...old, error: String(error) }));
+      if (!stopped && before === generation && sourceGeneration === timelineGeneration.get())
+        agentActivity.set((old) => ({ ...old, error: String(error) }));
     } finally {
       reading = false;
     }

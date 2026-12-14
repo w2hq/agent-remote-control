@@ -618,6 +618,7 @@
   "timeline.exitCode": "退出码：{code}",
   "timeline.partial": "部分执行记录未能还原",
   "timeline.truncated": "输出已截断",
+  "timeline.cachedPreview": "缓存预览 · 正在更新执行时间线",
   "timeline.loading": "正在加载时间线…",
   "timeline.empty": "暂无时间线条目",
   "timeline.status.pending": "待处理",

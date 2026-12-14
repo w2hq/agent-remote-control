@@ -54,6 +54,10 @@ type taskTimeline struct {
 	chunk                   *taskTextChunk
 	buffers                 map[string]string
 	transcript              taskCodexTranscript
+	entryIndex              map[string]int
+	entryIndexBase          int
+	entryIndexCount         int
+	entryIndexDuplicates    bool
 }
 
 type taskTimelineWire taskTimeline
@@ -206,13 +210,46 @@ func (t *taskTimeline) loseObservation() {
 	t.recordStatus("unknown", nil)
 }
 
+func (t *taskTimeline) invalidateEntryIndex() {
+	t.entryIndex = nil
+	t.entryIndexBase, t.entryIndexCount = 0, 0
+	t.entryIndexDuplicates = false
+}
+
 func (t *taskTimeline) existing(id string) (int, object) {
-	for index, row := range t.Entries {
-		if row["id"] == id {
-			return index, row
+	if len(t.Entries) < 64 {
+		t.invalidateEntryIndex()
+		for index, row := range t.Entries {
+			if row["id"] == id {
+				return index, row
+			}
 		}
+		return -1, nil
 	}
-	return -1, nil
+	if t.entryIndex == nil || t.entryIndexCount != len(t.Entries) {
+		t.invalidateEntryIndex()
+		t.entryIndex = make(map[string]int, len(t.Entries))
+		for index, row := range t.Entries {
+			if key, ok := row["id"].(string); ok {
+				if _, exists := t.entryIndex[key]; exists {
+					t.entryIndexDuplicates = true
+				} else {
+					t.entryIndex[key] = index
+				}
+			}
+		}
+		t.entryIndexCount = len(t.Entries)
+	}
+	absolute, ok := t.entryIndex[id]
+	if !ok {
+		return -1, nil
+	}
+	index := absolute - t.entryIndexBase
+	if index < 0 || index >= len(t.Entries) || t.Entries[index]["id"] != id {
+		t.invalidateEntryIndex()
+		return t.existing(id)
+	}
+	return index, t.Entries[index]
 }
 
 func (t *taskTimeline) entry(id, kind, status string) object {
@@ -279,12 +316,33 @@ func (t *taskTimeline) put(row object, at string) {
 		t.Bytes = max(0, t.Bytes-len(wire(t.Entries[index])))
 		t.Entries[index] = row
 	} else {
+		if t.entryIndex != nil {
+			if key, ok := row["id"].(string); ok {
+				if _, exists := t.entryIndex[key]; exists {
+					t.entryIndexDuplicates = true
+				} else {
+					t.entryIndex[key] = t.entryIndexBase + len(t.Entries)
+				}
+			}
+			t.entryIndexCount++
+		}
 		t.Entries = append(t.Entries, row)
 	}
 	for len(t.Entries) > taskMaxEntries || t.Bytes > taskMaxBytes {
 		removed := t.Entries[0]
 		t.Bytes = max(0, t.Bytes-len(wire(removed)))
 		delete(t.buffers, text(removed, "id"))
+		if t.entryIndex != nil {
+			if t.entryIndexDuplicates {
+				t.invalidateEntryIndex()
+			} else {
+				if key, ok := removed["id"].(string); ok {
+					delete(t.entryIndex, key)
+				}
+				t.entryIndexBase++
+				t.entryIndexCount--
+			}
+		}
 		t.Entries[0] = nil
 		t.Entries = t.Entries[1:]
 		t.Partial = true
@@ -463,6 +521,26 @@ func trackedNativeEvents(e *nativeEvents, session, method string, params any, at
 	}
 }
 
+// A read reconciles only the requested thread. Event observers retain global reconciliation.
+func syncTrackedNativeThreadInteractions(events *nativeEvents, thread, at string) {
+	timeline := events.taskTimelines[thread]
+	if timeline == nil {
+		return
+	}
+	keys := []string{}
+	for key, request := range events.pending {
+		if text(request["params"], "threadId") == thread {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+	requests := make([]object, 0, len(keys))
+	for _, key := range keys {
+		requests = append(requests, events.pending[key])
+	}
+	timeline.syncInteractions(requests, at)
+}
+
 func syncTrackedNativeInteractions(events *nativeEvents, at string) {
 	if len(events.taskTimelines) == 0 {
 		return
@@ -479,6 +557,7 @@ func syncTrackedNativeInteractions(events *nativeEvents, at string) {
 }
 
 func (t *taskTimeline) compact() {
+	t.invalidateEntryIndex()
 	t.Entries = nil
 	t.Bytes = 0
 	t.TurnDispatchSummaries = nil

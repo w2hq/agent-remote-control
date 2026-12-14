@@ -17,6 +17,16 @@ func PrivateDir(path string) error {
 	return os.Chmod(path, 0o700)
 }
 
+func ClassifyReplaceError(err error) string {
+	if err == nil {
+		return ""
+	}
+	if errors.Is(err, os.ErrPermission) {
+		return "permission-denied"
+	}
+	return "io-error"
+}
+
 func ReplaceFile(from, to string) error { return os.Rename(from, to) }
 
 func TryLock(file *os.File) (bool, error) { return TryFileLock(file, false) }

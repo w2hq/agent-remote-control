@@ -2,8 +2,8 @@ import type { AgentTimeline } from '../types.ts';
 
 function mergeTimeline(current: AgentTimeline | undefined, next: AgentTimeline): AgentTimeline {
   if (!current || current.sessionId !== next.sessionId) return next;
-  const entries = new Map(current.entries.map((entry) => [entry.id, entry]));
-  for (const entry of next.entries) entries.set(entry.id, entry);
+  const entries = next.entries.length ? new Map(current.entries.map((entry) => [entry.id, entry])) : undefined;
+  if (entries) for (const entry of next.entries) entries.set(entry.id, entry);
   return {
     ...next,
     ...(current.turnDispatchSummaries || next.turnDispatchSummaries
@@ -20,18 +20,22 @@ function mergeTimeline(current: AgentTimeline | undefined, next: AgentTimeline):
     ...(current.turnStatuses || next.turnStatuses
       ? { turnStatuses: { ...current.turnStatuses, ...next.turnStatuses } }
       : {}),
-    entries: [...entries.values()].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
+    entries: entries ? [...entries.values()].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)) : current.entries,
   };
 }
 export function reuseTimelineEntries(current: AgentTimeline | undefined, next: AgentTimeline): AgentTimeline {
   if (!current || current.sessionId !== next.sessionId) return next;
   const previous = new Map(current.entries.map((entry) => [entry.id, entry]));
+  const entries = next.entries.map((entry) => {
+    const old = previous.get(entry.id);
+    return old && JSON.stringify(old) === JSON.stringify(entry) ? old : entry;
+  });
   return {
     ...next,
-    entries: next.entries.map((entry) => {
-      const old = previous.get(entry.id);
-      return old && JSON.stringify(old) === JSON.stringify(entry) ? old : entry;
-    }),
+    entries:
+      entries.length === current.entries.length && entries.every((entry, index) => entry === current.entries[index])
+        ? current.entries
+        : entries,
   };
 }
 export async function refreshTimeline(

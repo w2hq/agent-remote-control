@@ -17,12 +17,12 @@ MUST = requirement; SHOULD = default unless justified; MAY = option. Keep this f
 
 - No test suites without explicit user authorization. `npm run check` MUST pass before committing (static checks only). Exercise changed checks/features over governed inputs and every reachable lifecycle/recovery state.
 - UI/UX acceptance MUST use browser fixtures (`npm run accept:ui`); reserve `dev:isolated` for native-only behaviors. Acceptance defaults to background (try `screen` `front=auto` first; report why if `front=always` is needed) and never mutates host settings (use `app_env`).
-- Follow Home code-as-SSOT (no implementation-mirror docs/ADRs; no default comments except 1–2 line `Why:` notes) and single-line English Conventional Commits.
+- Follow Home code-as-SSOT (no implementation-mirror docs/ADRs) and single-line English Conventional Commits.
 - Model-facing and maintainer text MUST be English only; product UI and end-user onboarding remain localized (keep `docs/` and `docs/zh-CN/` synchronized; `docs/reference/` is English-only and `cli guide` embeds `docs/reference/cli.md`). Define `MUST`/`SHOULD`/`MAY` once at top of guide responses, one rule per sentence, and keep Layer-1 default `guide()` within 4,000 serialized bytes.
 
 ## UI design & implementation
 
-- `design/` TSX owns visuals (`design/direction.md` for art direction, `design/implementation.json` for bindings, `:root` group comments in `design/tokens.css`). [ADG asset rules](https://github.com/whzxc/agent-design-gallery/blob/main/docs/asset-rules.md) take precedence; follow the [toolkit](https://github.com/whzxc/agent-design-gallery/blob/main/docs/design-toolkit.md) with global `adg`. Sync TSX after everyday code changes; propose frames before new directions/redesigns.
+- Work directly in the product UI. Keep browser fixtures representative of the affected states.
 - React + `@base-ui/react` Coss UI primitives in `ui/components/kit/`; shared shells (`>=2` consumers) in `ui/components/ui/`; stateless `*View.tsx` shared with `design/`. Feature CSS uses runtime tokens (`npm run check:ui-styles`).
 - Preserve the homepage ARC mark, earcup connections, topology, per-trigger tooltips, shared hover highlights, reduced motion, keyboard nav, layered Escape, focus restoration, and `ui/state/layers.ts` rules (max 1 nonmodal panel M=560/XL=960, max 2 stacked modal dialogs, outside-press discard/busy guards). Verify focus and input isolation when changing stacked overlays.
 - Experimental switches only enable/disable features; enabled interactive features expose entries in the shared bottom-left capsule. Privacy mode (`Sensitive`/`SensitiveInput`) MUST never leak raw sensitive values in hidden DOM, titles, a11y labels, values, or data attributes.

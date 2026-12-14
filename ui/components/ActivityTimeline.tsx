@@ -20,7 +20,7 @@ import TaskQueuedMessages from './TaskQueuedMessages';
 import { useTaskReview } from '../state/taskReview';
 import { taskErrorText } from '../state/taskErrors';
 import './TaskDetail.css';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, ArrowLeft, ArrowDown, ClipboardCheck, Maximize2, Minimize2, MoreHorizontal } from 'lucide-react';
 import { api } from '../api';
 import { t } from '../i18n';
@@ -35,9 +35,10 @@ import { TaskSpecChoice } from './AgentDispatchDefaults';
 import { durationText } from '../lib/duration';
 import { ProjectLabel } from './ui/ProjectPath';
 import { isTaskId, presentTaskState, taskException, taskState, taskStatusEvidence } from '../state/taskProjection';
-import { acceptTaskExecution } from '../state/taskExecution';
+import { acceptTaskExecution, taskCachedText, taskExecutions, turnPreviews } from '../state/taskExecution';
+import { readTaskTimeline, timelineGeneration } from '../state/timelineRead';
 import { executionStatus, executionSnapshot, executionPhase, terminalState } from '../state/taskExecutionModel';
-import { timelineDuration, timelineGroups, turnDuration } from '../state/timelineGroups';
+import { groupedTimelineDuration, timelineGroups, turnDuration } from '../state/timelineGroups';
 import RelayRoute from './RelayRoute';
 import { resolveEffectiveSource } from '../state/taskLineage';
 import TaskNeedsYou from './TaskNeedsYou';
@@ -50,7 +51,12 @@ import type { TaskRuntime } from '../state/tasks';
 
 import { name, orderedAgents } from '../state/agents';
 
-export default function ActivityTimeline({
+export default function ActivityTimeline(props: Parameters<typeof ActivityTimelineContent>[0]) {
+  const generation = timelineGeneration.use();
+  return <ActivityTimelineContent key={generation} {...props} />;
+}
+
+function ActivityTimelineContent({
   agent,
   session,
   expanded,
@@ -97,6 +103,16 @@ export default function ActivityTimeline({
     [openError, setOpenError] = useState('');
   const validId = isTaskId(session.id);
   const loading = validId && session.timeline && !timeline && !error;
+  const cachedExecutions = taskExecutions.use(),
+    cachedTurns = turnPreviews.use();
+  const previewTurn = session.selectedTurnId || session.turnId;
+  const cachedText = useMemo(
+    () =>
+      loading && !readOnlyBrowser && session.source !== 'transcript' && previewTurn
+        ? taskCachedText(agent, session.id, previewTurn)
+        : [],
+    [agent, session.id, session.source, previewTurn, loading, cachedExecutions, cachedTurns],
+  );
   const viewport = useRef<HTMLDivElement>(null),
     content = useRef<HTMLDivElement>(null);
   const requestEarlier = useRef<(() => void) | undefined>(undefined);
@@ -133,6 +149,11 @@ export default function ActivityTimeline({
   const external = session.source === 'transcript';
   useTaskPresence(agent, session.id, !external && !readOnlyBrowser);
   const running = validId && !!live;
+  const selectedLive =
+    !!session.selectedTurnId &&
+    session.selectedTurnId === session.turnId &&
+    session.observed !== false &&
+    session.phase !== 'idle';
 
   const now = useAppNow(running ? 1000 : null);
   const userScroll = useRef(false);
@@ -173,9 +194,13 @@ export default function ActivityTimeline({
     let stopped = false,
       timer: ReturnType<typeof setTimeout>,
       current: AgentTimeline | undefined;
+    const sourceGeneration = timelineGeneration.get();
+    const currentSource = () => sourceGeneration === timelineGeneration.get();
     let first = true,
       reading = false,
       fullRequested = false;
+    setTimeline(undefined);
+    setError('');
     requestEarlier.current = () => {
       if (!current?.preview || fullRequested) return;
       fullRequested = true;
@@ -183,28 +208,26 @@ export default function ActivityTimeline({
       void read();
     };
     async function read() {
-      if (reading || stopped) return;
+      if (reading || stopped || !currentSource()) return;
       reading = true;
-      const preview = !fullRequested && (first || current?.preview) && agent === 'codex' && !session.selectedTurnId;
+      const preview =
+        !fullRequested && (first || current?.preview) && agent === 'codex' && (!session.selectedTurnId || selectedLive);
       first = false;
       try {
         const read = (after?: number, recent = false) =>
-          session.conversation || (external && agent === 'codex')
-            ? api<AgentTimeline>('agents/conversations/timeline', 'POST', {
-                agent,
-                id: session.id,
-                ...(after === undefined ? {} : { after }),
-                ...(recent ? { recent } : {}),
-              })
-            : api<AgentTimeline>(
-                `agents/timeline/${encodeURIComponent(session.id)}${recent ? '?recent=1' : after === undefined ? '' : `?after=${after}`}`,
-              );
+          readTaskTimeline({
+            agent,
+            id: session.id,
+            conversation: !!session.conversation || (external && agent === 'codex'),
+            after,
+            recent,
+          });
         const next = preview
           ? await read(undefined, true)
           : external || current?.readOnly || current?.preview
             ? reuseTimelineEntries(current, await read())
             : await refreshTimeline(current, read);
-        if (stopped) return;
+        if (stopped || !currentSource()) return;
         if (
           manualDisclosure.current &&
           (next.cursor !== current?.cursor ||
@@ -226,10 +249,10 @@ export default function ActivityTimeline({
         if (!next.preview) acceptTaskExecution(agent, session.id, next);
         setError('');
       } catch (error) {
-        if (!stopped) setError(String(error));
+        if (!stopped && currentSource()) setError(String(error));
       } finally {
         reading = false;
-        if (!stopped) {
+        if (!stopped && currentSource()) {
           const delay =
             fullRequested && current?.preview
               ? preview
@@ -253,7 +276,16 @@ export default function ActivityTimeline({
       requestEarlier.current = undefined;
       retryTimeline.current = undefined;
     };
-  }, [agent, session.id, session.timeline, session.conversation, session.selectedTurnId, external, validId]);
+  }, [
+    agent,
+    session.id,
+    session.timeline,
+    session.conversation,
+    session.selectedTurnId,
+    selectedLive,
+    external,
+    validId,
+  ]);
   useLayoutEffect(() => {
     const node = viewport.current;
     if (!node || !timeline) return;
@@ -263,7 +295,7 @@ export default function ActivityTimeline({
       node.scrollTop = anchor.top + Math.max(0, node.scrollHeight - anchor.height);
       previousTop.current = node.scrollTop;
     }
-    if (timeline.preview && ((!external && running) || node.scrollHeight <= node.clientHeight))
+    if (timeline.preview && !selectedLive && ((!external && running) || node.scrollHeight <= node.clientHeight))
       requestEarlier.current?.();
     if (manualDisclosure.current) return;
     const target = timelineScrollTarget(
@@ -280,7 +312,7 @@ export default function ActivityTimeline({
     initial.current = false;
     previousRunning.current = running;
   }, [timeline, running, external]);
-  const groups = timelineGroups(timeline?.entries ?? []);
+  const groups = useMemo(() => timelineGroups(timeline?.entries ?? []), [timeline?.entries]);
   const historyTurn = session.selectedTurnId || groups.at(-1)?.turnId || session.turnId;
   const nativeSession = live ?? {
     ...session,
@@ -313,8 +345,8 @@ export default function ActivityTimeline({
         nativeSession.turnStartedAt,
         timeline?.turnTimings?.[session.selectedTurnId],
       )
-    : timelineDuration(
-        timeline?.entries ?? [],
+    : groupedTimelineDuration(
+        groups,
         now,
         running,
         nativeSession.turnId,
@@ -746,13 +778,25 @@ export default function ActivityTimeline({
         >
           <div
             ref={content}
-            className={loading ? 'timeline-loading' : 'timeline-entries'}
+            className={loading && !cachedText.length ? 'timeline-loading' : 'timeline-entries'}
             onClickCapture={(event) => {
               if ((event.target as Element).closest('button, [data-turn-collapsed]')) manualDisclosure.current = true;
             }}
           >
             {loading ? (
-              <LoadingIndicator label={t('timeline.loading')} />
+              cachedText.length ? (
+                <>
+                  <p className="timeline-meta">{t('timeline.cachedPreview')}</p>
+                  {cachedText.map((row) => (
+                    <TaskContentCard key={row.id} reply>
+                      <p>{row.text}</p>
+                    </TaskContentCard>
+                  ))}
+                  <LoadingIndicator label={t('timeline.loading')} />
+                </>
+              ) : (
+                <LoadingIndicator label={t('timeline.loading')} />
+              )
             ) : (
               <>
                 {!validId && <Notice>{t('detail.taskUnavailable')}</Notice>}
@@ -795,7 +839,7 @@ export default function ActivityTimeline({
                 <TimelineEntries
                   narrow={narrow}
                   key={session.id}
-                  entries={timeline?.entries ?? []}
+                  groups={groups}
                   agent={agent}
                   session={nativeSession}
                   now={now}

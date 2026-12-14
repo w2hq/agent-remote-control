@@ -204,6 +204,9 @@ func saveBytes(path string, data []byte) error {
 	}
 	defer os.Remove(temp)
 	_, writeErr := file.Write(data)
+	if writeErr == nil {
+		writeErr = file.Sync()
+	}
 	if err = errors.Join(writeErr, file.Close()); err != nil {
 		return fmt.Errorf("File operation failed at write-temporary for %s: %w", temp, err)
 	}

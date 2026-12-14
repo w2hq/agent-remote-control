@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type ComponentProps,
 } from 'react';
 import { Image } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -22,6 +23,7 @@ import { openUrl } from '../platform';
 import { timelineLink, timelineUrl } from '../state/timelineLinks';
 import { Icon } from './ui';
 
+const markdownPlugins = [remarkGfm];
 const ResourceContext = createContext({ agent: '', id: '' });
 export function TimelineResources({ agent, id, children }: { agent: string; id: string; children: ReactNode }) {
   const value = useMemo(() => ({ agent, id }), [agent, id]);
@@ -94,57 +96,55 @@ export default memo(function TimelineMarkdown({ text }: { text: string }) {
   const { agent, id } = useContext(ResourceContext);
   const root = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
+  const components = useMemo<NonNullable<ComponentProps<typeof ReactMarkdown>['components']>>(
+    () => ({
+      ...headings,
+      a: ({ href = '', children }) => {
+        const link = timelineLink(href);
+        if (!link || link.kind === 'image' || (readOnlyBrowser && link.kind === 'file')) return <span>{children}</span>;
+        return (
+          <HoverHelp text={link.kind === 'file' ? t('timeline.revealFile', { path: link.target }) : undefined}>
+            <a
+              href={href}
+              onClick={(event) => {
+                event.preventDefault();
+                setError('');
+                if (link.kind === 'fragment') {
+                  let anchor: string;
+                  try {
+                    anchor = decodeURIComponent(link.target);
+                  } catch {
+                    return;
+                  }
+                  root.current
+                    ?.querySelector<HTMLElement>(`[id="${CSS.escape(anchor)}"]`)
+                    ?.scrollIntoView({ block: 'nearest' });
+                  return;
+                }
+                void (
+                  link.kind === 'file'
+                    ? api('agents/resources', 'POST', { agent, id, path: link.target, action: 'reveal' })
+                    : openUrl(link.target)
+                ).catch((reason) => setError(String(reason)));
+              }}
+            >
+              {children}
+            </a>
+          </HoverHelp>
+        );
+      },
+      img: ({ src, alt }) => <TimelineImage src={src} alt={alt} />,
+      table: ({ children }) => (
+        <div className="timeline-table">
+          <table>{children}</table>
+        </div>
+      ),
+    }),
+    [agent, id],
+  );
   return (
     <ContentProse ref={root}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        skipHtml
-        urlTransform={timelineUrl}
-        components={{
-          ...headings,
-          a: ({ href = '', children }) => {
-            const link = timelineLink(href);
-            if (!link || link.kind === 'image' || (readOnlyBrowser && link.kind === 'file'))
-              return <span>{children}</span>;
-            return (
-              <HoverHelp text={link.kind === 'file' ? t('timeline.revealFile', { path: link.target }) : undefined}>
-                <a
-                  href={href}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    setError('');
-                    if (link.kind === 'fragment') {
-                      let anchor: string;
-                      try {
-                        anchor = decodeURIComponent(link.target);
-                      } catch {
-                        return;
-                      }
-                      root.current
-                        ?.querySelector<HTMLElement>(`[id="${CSS.escape(anchor)}"]`)
-                        ?.scrollIntoView({ block: 'nearest' });
-                      return;
-                    }
-                    void (
-                      link.kind === 'file'
-                        ? api('agents/resources', 'POST', { agent, id, path: link.target, action: 'reveal' })
-                        : openUrl(link.target)
-                    ).catch((reason) => setError(String(reason)));
-                  }}
-                >
-                  {children}
-                </a>
-              </HoverHelp>
-            );
-          },
-          img: ({ src, alt }) => <TimelineImage src={src} alt={alt} />,
-          table: ({ children }) => (
-            <div className="timeline-table">
-              <table>{children}</table>
-            </div>
-          ),
-        }}
-      >
+      <ReactMarkdown remarkPlugins={markdownPlugins} skipHtml urlTransform={timelineUrl} components={components}>
         {text}
       </ReactMarkdown>
       {error && (
