@@ -416,7 +416,7 @@ func normalizeMCPInstanceLabel(raw string) string {
 func mcpInitializeInstructions(source requestSource) string {
 	base := strings.TrimSpace(str(catalog()["instructions"]))
 	scope := "remote"
-	if source.local {
+	if source.local || localSourceCredential(source.profile) {
 		scope = "local"
 	}
 	platform := operatingSystem + "/" + runtime.GOARCH
