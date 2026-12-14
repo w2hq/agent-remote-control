@@ -6,11 +6,13 @@ import (
 	"errors"
 	"maps"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 )
@@ -387,6 +389,47 @@ func localControl(ctx context.Context, service *service, source requestSource, b
 	return callTool(ctx, service, source, tool, envelope, nil)
 }
 
+func mcpInstanceLabel() string {
+	stored, err := loadDeviceStored(filepath.Join(root(), "device-link"))
+	if err != nil || stored.Name == nil {
+		return ""
+	}
+	return normalizeMCPInstanceLabel(*stored.Name)
+}
+
+func normalizeMCPInstanceLabel(raw string) string {
+	label := strings.TrimSpace(raw)
+	if label == "" || strings.ContainsFunc(label, unicode.IsControl) {
+		return ""
+	}
+	switch strings.ToLower(label) {
+	case "arc device", "this computer":
+		return ""
+	}
+	runes := []rune(label)
+	if len(runes) > 48 {
+		label = strings.TrimSpace(string(runes[:48]))
+	}
+	return label
+}
+
+func mcpInitializeInstructions(source requestSource) string {
+	base := strings.TrimSpace(str(catalog()["instructions"]))
+	scope := "remote"
+	if source.local {
+		scope = "local"
+	}
+	platform := operatingSystem + "/" + runtime.GOARCH
+	fingerprint := "Instance: " + platform + ", " + scope + "."
+	if label := mcpInstanceLabel(); label != "" {
+		fingerprint = "Instance: " + label + " (" + platform + ", " + scope + ")."
+	}
+	if base == "" {
+		return fingerprint
+	}
+	return base + " " + fingerprint
+}
+
 func dispatchMCP(ctx context.Context, service *service, source requestSource, request object) (object, error) {
 	if request["jsonrpc"] != "2.0" {
 		return nil, errors.New("invalid jsonrpc")
@@ -412,7 +455,7 @@ func dispatchMCP(ctx context.Context, service *service, source requestSource, re
 	switch method {
 	case "server/discover":
 		result = object{"cacheScope": "private", "ttlMs": 0, "supportedVersions": []string{"2026-07-28"},
-			"capabilities": object{"tools": object{}, "events": object{}}, "serverInfo": server, "instructions": catalog()["instructions"]}
+			"capabilities": object{"tools": object{}, "events": object{}}, "serverInfo": server, "instructions": mcpInitializeInstructions(source)}
 	case "initialize":
 		version := text(params, "protocolVersion")
 		switch version {
@@ -424,7 +467,7 @@ func dispatchMCP(ctx context.Context, service *service, source requestSource, re
 		if version == "2026-07-28" {
 			capabilities["events"] = object{}
 		}
-		result = object{"protocolVersion": version, "capabilities": capabilities, "serverInfo": server, "instructions": catalog()["instructions"]}
+		result = object{"protocolVersion": version, "capabilities": capabilities, "serverInfo": server, "instructions": mcpInitializeInstructions(source)}
 	case "ping":
 		result = object{}
 	case "tools/list":
