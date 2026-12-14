@@ -88,18 +88,22 @@ func localServerConfig(client localClient) object {
 	return config
 }
 
-func localServerInstalled(client localClient, expected object) bool {
-	config, err := localConfiguration(client.path)
+func localServerInstalledNamed(configPath, serverName string, expected object) bool {
+	config, err := localConfiguration(configPath)
 	if err != nil {
 		return false
 	}
-	current := field(field(config, "mcpServers"), localServerName)
+	current := field(field(config, "mcpServers"), serverName)
 	for _, key := range []string{"command", "args", "env"} {
 		if wire(field(current, key)) != wire(expected[key]) {
 			return false
 		}
 	}
 	return true
+}
+
+func localServerInstalled(client localClient, expected object) bool {
+	return localServerInstalledNamed(client.path, localServerName, expected)
 }
 
 func localAccessStatus(ctx context.Context, s *service) (object, error) {
@@ -129,7 +133,9 @@ func localAccessStatus(ctx context.Context, s *service) (object, error) {
 				if err == nil && present && manifest.Version != 0 {
 					pluginInstalled = true
 					version = manifest.ARCVersion
-					installed = installed || localServerInstalled(plugin, localServerConfig(client))
+					installed = installed ||
+						localServerInstalledNamed(plugin.path, antigravityMCPServerName, localServerConfig(client)) ||
+						localServerInstalledNamed(plugin.path, localServerName, localServerConfig(client))
 				}
 				if guard != nil {
 					_ = guard.Close()
@@ -230,7 +236,11 @@ func installLocalAccess(ctx context.Context, s *service, target string) (object,
 			return nil, errors.New("LOCAL_INSTALL_FAILED")
 		}
 	}
-	if !localServerInstalled(client, expected) {
+	serverKey := localServerName
+	if target == "antigravity" {
+		serverKey = antigravityMCPServerName
+	}
+	if !localServerInstalledNamed(client.path, serverKey, expected) {
 		return nil, errors.New("LOCAL_INSTALL_NOT_CONFIRMED")
 	}
 	input := object{"id": client.id, "name": client.name, "controlSource": client.product, "transport": "local", "auth": "none", "config": object{"autoStart": true}}

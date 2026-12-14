@@ -10,7 +10,7 @@ Run this workflow only when `/swarm-arc` is explicitly invoked. The coordinator 
 
 ## 1. Discover Policy and Models Once
 
-1. Read ARC `dispatch_policy` once (prefer bundled `agent-remote-control` MCP `query`; fallback `arc cli control dispatch_policy --stdin`). Workers must not repeat `guide` or policy discovery.
+1. Read ARC `dispatch_policy` once (prefer bundled `agent-remote-control_local` MCP `query`; fallback `arc cli control dispatch_policy --stdin`). Workers must not repeat `guide` or policy discovery.
 2. Call `swarm(action:"models")` and pick a reliable lightweight Antigravity worker tier (`flash-low`, `flash-medium`, `carbon-low`, `oss`). Respect explicit user model choices; leave execution Agent models to ARC `dispatch_policy`.
 3. Require explicit user authorization before dispatching Claude Code CLI. If ARC is unavailable after retry, finish small wrap-ups natively and pause broad refactors (>= 5 core source files) until ARC recovers.
 
@@ -23,7 +23,7 @@ Run this workflow only when `/swarm-arc` is explicitly invoked. The coordinator 
 ## 3. Keep Workers as Thin Proxies
 
 Every author or verifier brief must specify:
-- Execution path: dispatch via bundled `agent-remote-control` MCP `act` (`codex_create` or `agent_create`, `purpose: "task"`, omit `notify` for automatic receipts; fallback `arc cli control` and `arc cli wait`), naming the ARC pack when configured.
+- Execution path: dispatch via bundled `agent-remote-control_local` MCP `act` (`codex_create` or `agent_create`, `purpose: "task"`, omit `notify` for automatic receipts; fallback `arc cli control` and `arc cli wait`), naming the ARC pack when configured.
 - Editable or read-only directories, forbidden paths, verification commands, and commit authorization.
 - A `<= 5`-turn limit: never read business source files or run local debug loops on the worker; allow at most one rework via `codex_send`/`agent_send`, then escalate to `@coordinator`.
 - Completion handoff: `post_message` `@coordinator [done] <commit SHA + compact summary>` (or `PASS`/`REWORK` + reviewed SHA), then sleep.

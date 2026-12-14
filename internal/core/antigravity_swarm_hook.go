@@ -486,7 +486,7 @@ func antigravityInvocationResult(payload object, pluginRoot string, largeThresho
 	}
 	skill := resolveAntigravitySwarmSkillPath(pluginRoot)
 	message := antigravitySwarmMarker + " Load " + skill + `. Call swarm(action:"models") before add; always pass an explicit lightweight model. ` +
-		"Keep workers as <= 5-turn thin proxies delegating coding/tests via the agent-remote-control MCP or arc cli control."
+		"Keep workers as <= 5-turn thin proxies delegating coding/tests via the agent-remote-control_local MCP or arc cli control."
 	if large && !scan.advisoryInjected {
 		message += " " + antigravityLargeAdvisory
 	}
@@ -522,7 +522,7 @@ func antigravityBriefDenial(args object) object {
 	}
 	return object{
 		"decision": "deny",
-		"reason":   "Instruct workers to delegate coding/tests via the agent-remote-control MCP (act) or arc cli control. Keep workers as <= 5-turn thin proxies; use [agy-native] only for browser/GUI/session-MCP work.",
+		"reason":   "Instruct workers to delegate coding/tests via the agent-remote-control_local MCP (act) or arc cli control. Keep workers as <= 5-turn thin proxies; use [agy-native] only for browser/GUI/session-MCP work.",
 	}
 }
 

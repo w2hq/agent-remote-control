@@ -18,6 +18,7 @@ import (
 
 const (
 	antigravityPluginResource = "plugins/antigravity/agent-remote-control"
+	antigravityMCPServerName  = "local"
 	pluginManifestName        = ".arc-plugin-manifest.json"
 )
 
@@ -337,7 +338,7 @@ func stageAntigravityPlugin(source, stage string, client localClient) error {
 	if err := stageAntigravityHooks(stage, text(config, "command")); err != nil {
 		return err
 	}
-	if err := save(filepath.Join(stage, "mcp_config.json"), object{"mcpServers": object{localServerName: config}}); err != nil {
+	if err := save(filepath.Join(stage, "mcp_config.json"), object{"mcpServers": object{antigravityMCPServerName: config}}); err != nil {
 		return err
 	}
 	manifest := pluginManifest{1, localServerName, buildVersion, map[string]string{}}

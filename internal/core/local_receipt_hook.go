@@ -128,11 +128,11 @@ func localHookEnvelope(call object) object {
 	case "call_mcp_tool", "mcp_tool":
 		server := nonemptyTaskText(text(args, "ServerName"), text(args, "serverName"))
 		tool := nonemptyTaskText(text(args, "ToolName"), text(args, "toolName"))
-		if (server != localServerName && server != localServerName+"_"+localServerName) || tool != "act" {
+		if (server != localServerName && server != localServerName+"_"+antigravityMCPServerName && server != localServerName+"_"+localServerName) || tool != "act" {
 			return nil
 		}
 		raw = firstTaskValue(args["Arguments"], args["arguments"])
-	case "mcp_agent_remote_control_act", "mcp_agent_remote_control_agent_remote_control_act":
+	case "mcp_agent_remote_control_act", "mcp_agent_remote_control_local_act", "mcp_agent_remote_control_agent_remote_control_act":
 	default:
 		return nil
 	}
