@@ -25,13 +25,13 @@ export function TopologyMark({
       data-free width={size} height={size} viewBox="4 4 92 92" fill="none" role="img"
       aria-label={`${ringCopy.remote.status[remote]}. ${ringCopy.core.status[core]}.`}
     >
-      <path d={arcs.top} fill="none" stroke={remote === "healthy" ? "var(--role-source)" : "var(--danger)"} strokeWidth={9} strokeLinecap="round" />
+      <path data-hub-action="connections" d={arcs.top} fill="none" stroke={remote === "healthy" ? "var(--role-source)" : "var(--danger)"} strokeWidth={9} strokeLinecap="round" />
       <path d={arcs.bottom} fill="none" stroke={core === "healthy" ? "var(--role-agent)" : "var(--danger)"} strokeWidth={9} strokeLinecap="round" />
-      <g transform={`translate(18 50) scale(${dotSource})`}>
+      <g data-hub-action="add-source" transform={`translate(18 50) scale(${dotSource})`}>
         <circle r={10} fill="var(--role-source)" />
         {revealed && <path d="M-3.6 0H3.6M0-3.6V3.6" stroke="var(--canvas)" strokeWidth={3} strokeLinecap="round" />}
       </g>
-      <g transform={`translate(82 50) scale(${dotAgent})`}>
+      <g data-hub-action="manage-agents" transform={`translate(82 50) scale(${dotAgent})`}>
         <circle r={10} fill="var(--role-agent)" />
         {revealed && [-1, 0, 1].map(i => <circle key={i} cx={i * 6} r={1.5} fill="var(--canvas)" />)}
       </g>

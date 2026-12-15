@@ -48,7 +48,7 @@ export function HomepageBar({ mode, compact = false, date = copy.date, time = co
     <div className="flex items-baseline gap-2 min-w-0 overflow-visible">
       <time className="text-title leading-6 font-[650] tabular-nums">{time}</time>
       <button className="flex items-center gap-1.5 min-w-0 h-9 text-small font-semibold whitespace-nowrap shrink-0">
-        {title}{!compact && <span className="text-meta text-text-secondary font-semibold">{` · ${date}`}</span>}
+        {title}{!compact && <span className="text-meta text-text-secondary font-semibold">{`· ${date}`}</span>}
       </button>
     </div>
     <div className="w-max"><HomepageModeSwitch mode={mode} language={language} /></div>

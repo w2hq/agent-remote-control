@@ -47,7 +47,8 @@ export function TopologyScene({ scene }: { scene: TopologySceneData }) {
       const graphic = node.device ? deviceMark : node.wing === 'left'
         ? <BrandMark brand={brand} size={39.81} />
         : <AgentIcon brand={brand} size={44} readings={readings} />;
-      return <div className="absolute size-11" style={{ left: node.x, top: node.y }}>
+      return <div className="absolute size-11" style={{ left: node.x, top: node.y }}
+        data-topology-node={node.device ? "device" : node.wing === "left" ? "source" : "agent"} data-brand={brand}>
         {node.group ? <div style={{ transform: `scale(${node.scale})`, transformOrigin: '22px 22px' }}>
           <TopologyGroup key={node.id} label={node.label} members={Array.from({ length: node.group.count }, () => ({ brand: 'codex' as const }))}
             layout={node.group.layout as 'vertical'} />
