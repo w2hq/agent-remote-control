@@ -112,16 +112,30 @@ export function ConnectionList({
 }
 
 export default () => [
-  <Frame key="connection-card-relay" name="connection-card-relay" subjects="ConnectionCard" width={632}>
-    <div className="w-full bg-surface-raised">
-      <ConnectionCard connection={connectionExamples[0]} />
-    </div>
-  </Frame>,
-  <Frame key="connection-card-tunnel" name="connection-card-tunnel" subjects="ConnectionCard" width={632}>
-    <div className="w-full bg-surface-raised">
-      <ConnectionCard connection={connectionExamples[1]} />
-    </div>
-  </Frame>,
+  <Frame
+    width={632}
+    variants={[
+      {
+        name: "connection-card-relay",
+        subjects: "ConnectionCard",
+        children: (
+          <div className="w-full bg-surface-raised">
+            <ConnectionCard connection={connectionExamples[0]} />
+          </div>
+        ),
+      },
+      {
+        name: "connection-card-tunnel",
+        subjects: "ConnectionCard",
+        children: (
+          <div className="w-full bg-surface-raised">
+            <ConnectionCard connection={connectionExamples[1]} />
+          </div>
+        ),
+      },
+    ]}
+  />,
+
   <Frame key="connection-facts" name="connection-facts" width={600}>
     <div className="w-full bg-surface-subtle pt-[2px]">
       <ConnectionFacts connection={connectionExamples[0]} />

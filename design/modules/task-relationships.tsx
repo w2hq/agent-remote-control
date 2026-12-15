@@ -73,24 +73,37 @@ export function TaskDetailHeader({
 }
 export default () => [
   ...relationKinds.map((kind, i) => (
-    <Frame name={`task-relation-${kind}`} subjects="TaskRelation" width={i === 0 ? 83 : 84}>
-      <div className="flex w-full bg-surface-raised text-meta leading-4"><TaskRelation kind={kind} /></div>
+    <Frame
+      name={`task-relation-${kind}`}
+      stateOf={i === 0 ? undefined : `task-relation-${relationKinds[0]}`}
+      subjects="TaskRelation"
+      width={i === 0 ? 83 : 84}
+    >
+      <div className="flex w-full bg-surface-raised text-meta leading-4">
+        <TaskRelation kind={kind} />
+      </div>
     </Frame>
   )),
   <Frame name="task-parent-link" width={392}>
-    <div className="w-full bg-surface-raised"><TaskCard task={relatedTask(parentTitle)} form="summary" /></div>
+    <div className="w-full bg-surface-raised">
+      <TaskCard task={relatedTask(parentTitle)} form="summary" />
+    </div>
   </Frame>,
   <Frame name="relation-task-card" width={400}>
     <RelationTaskCard {...family[0]} />
   </Frame>,
-  ...headers.map(({ index }) => (
-    <Frame name={`task-detail-header-${family[index].kind}`} width={424}>
-      <TaskDetailHeader
-        agent={familyExample.agent}
-        {...family[index]}
-        kind={family[index].kind!}
-        parentTitle={parentTitle}
-      />
-    </Frame>
-  )),
+  <Frame
+    width={424}
+    variants={headers.map(({ index }) => ({
+      name: `task-detail-header-${family[index].kind}`,
+      children: (
+        <TaskDetailHeader
+          agent={familyExample.agent}
+          {...family[index]}
+          kind={family[index].kind!}
+          parentTitle={parentTitle}
+        />
+      ),
+    }))}
+  />,
 ];

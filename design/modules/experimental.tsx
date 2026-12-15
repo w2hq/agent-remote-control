@@ -73,6 +73,8 @@ const deviceExperimentFrames = () =>
     <Frame
       key={`device-experiment-${enabled ? "on" : "off"}`}
       name={`device-experiment-${enabled ? "on" : "off"}`}
+      stateOf={enabled ? "device-experiment-off" : undefined}
+      title={enabled ? "设备实验 · 已开启" : "设备实验 · 已关闭"}
       links={{ '[role=switch]': enabled ? '#device-experiment-off' : '#device-experiment-on' }}
       width={672}
       fixture={`device-experiment-${enabled ? "on" : "off"}-en@light`}

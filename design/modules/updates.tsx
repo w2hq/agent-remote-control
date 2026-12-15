@@ -93,13 +93,18 @@ export function UpdateHistoryContent({
 }
 
 export default () => [
-  ...frames.map(({ name }) => (
-    <Frame key={name} name={`update-content-${name}`} width={472}>
-      <div className="w-full bg-surface-raised">
-        <UpdateContent state={name} />
-      </div>
-    </Frame>
-  )),
+  <Frame
+    width={472}
+    variants={frames.map(({ name, title }) => ({
+      title,
+      name: `update-content-${name}`,
+      children: (
+        <div className="w-full bg-surface-raised">
+          <UpdateContent state={name} />
+        </div>
+      ),
+    }))}
+  />,
   <Frame key="update-history-content" name="update-history-content" width={472}>
     <div className="w-full bg-surface-raised">
       <UpdateHistoryContent entries={releases} />

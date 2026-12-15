@@ -277,11 +277,7 @@ export default () => [
       <AgentInventoryCard />
     </div>
   </Frame>,
-  <Frame
-    key="agent-dispatch-settings"
-    name="agent-dispatch-settings"
-    width={672}
-  >
+  <Frame key="agent-dispatch-settings" name="agent-dispatch-settings" width={672}>
     <div className="w-full bg-surface-raised">
       <AgentDispatchSettings />
     </div>
@@ -302,9 +298,5 @@ export default () => [
       <Switch checked={false} label={settingExample.title} />
     </Setting>
   </Frame>,
-  ...switchForms.map(({ name, ...props }) => (
-    <Frame key={name} name={name}>
-      <Switch {...props} />
-    </Frame>
-  )),
+  <Frame variants={switchForms.map(({ name, ...props }) => ({ name, children: <Switch {...props} /> }))} />,
 ];

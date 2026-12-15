@@ -109,29 +109,28 @@ export default () => [
     </div>
   </Frame>,
   <Frame
-    key="connector-content-connected"
-    name="connector-content-connected"
     width={912}
-  >
-    <div className="w-full bg-surface-raised">
-      <ConnectorContent frame={frames[0]} />
-    </div>
-  </Frame>,
-  <Frame
-    key="connector-content-empty"
-    name="connector-content-empty"
-    width={912}
-  >
-    <div className="w-full bg-surface-raised">
-      <ConnectorContent frame={frames[1]} />
-    </div>
-  </Frame>,
-  <Frame
-    key="source-connector-summary"
-    name="source-connector-summary"
-    subjects="ConnectorCard"
-    width={440}
-  >
+    variants={[
+      {
+        name: "connector-content-connected",
+        children: (
+          <div className="w-full bg-surface-raised">
+            <ConnectorContent frame={frames[0]} />
+          </div>
+        ),
+      },
+      {
+        name: "connector-content-empty",
+        children: (
+          <div className="w-full bg-surface-raised">
+            <ConnectorContent frame={frames[1]} />
+          </div>
+        ),
+      },
+    ]}
+  />,
+
+  <Frame key="source-connector-summary" name="source-connector-summary" subjects="ConnectorCard" width={440}>
     <div className="w-full bg-surface-raised">
       <SourceConnectorSummary className="" />
     </div>

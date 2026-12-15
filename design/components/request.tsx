@@ -148,7 +148,7 @@ export function RequestRouting({
 
 export default () => [
   ...routingForms.map(({ name, status }) => (
-    <Frame name={`request-routing-${name}`} subjects={name === "passive" ? undefined : "RoutingRow"} width={name === "actionable-inline" ? undefined : 520}>
+    <Frame name={`request-routing-${name}`} stateOf={name === "passive" ? undefined : "request-routing-passive"} subjects={name === "passive" ? undefined : "RoutingRow"} width={name === "actionable-inline" ? undefined : 520}>
       <RequestRouting
         status={status}
         inline={name === "actionable-inline"}

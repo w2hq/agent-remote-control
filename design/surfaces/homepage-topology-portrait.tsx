@@ -6,7 +6,7 @@ const forms = [
   ['sources-folded', '收起控制源', 'portrait-topology-sources-folded'],
   ['agents-folded', '收起 Agent', 'portrait-topology-agents-folded'],
 ] as const;
-const foldedFrames = () => forms.map(([name, title, fixture]) => <Frame name={name}
+const foldedFrames = () => forms.map(([name, title, fixture]) => <Frame name={name} stateOf={name === 'portrait' ? undefined : 'portrait'}
   title={title} subjects={name === 'portrait' ? 'TopologyScene HomepageBar' : 'TopologyScene'} width={640} height={800} fixture={fixture}
   capture={{ page: true, origin: '0 0', viewport: '640x800' }}><HomepageScene scene={topologyScenes[name]} /></Frame>);
 

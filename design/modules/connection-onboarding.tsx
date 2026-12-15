@@ -220,24 +220,22 @@ export function ConnectionOnboarding({ step }: { step: OnboardingStep }) {
 }
 
 export default () => [
-  ...onboardingFrames
-    .filter(
-      (step) =>
-        !step.name.startsWith("source-") &&
-        step.body !== "welcome" &&
-        step.name !== "stacked-ready",
-    )
-    .map((step) => (
-      <Frame
-        key={step.name}
-        name={`connection-onboarding-${step.name === "stacked-method" ? "nested-method" : step.body}`}
-        width={632}
-      >
-        <div className="w-full bg-surface-raised">
-          <ConnectionOnboarding step={step} />
-        </div>
-      </Frame>
-    )),
+  <Frame
+    width={632}
+    variants={onboardingFrames
+      .filter(
+        (step) => !step.name.startsWith("source-") && step.body !== "welcome" && step.name !== "stacked-ready",
+      )
+      .map((step) => ({
+        title: step.frameTitle,
+        name: `connection-onboarding-${step.name === "stacked-method" ? "nested-method" : step.body}`,
+        children: (
+          <div className="w-full bg-surface-raised">
+            <ConnectionOnboarding step={step} />
+          </div>
+        ),
+      }))}
+  />,
   <Frame key="connection-operations" name="connection-operations" width={632}>
     <div className="w-full bg-surface-raised">
       <ConnectionOperations />

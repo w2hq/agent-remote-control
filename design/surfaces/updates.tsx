@@ -8,19 +8,32 @@ import { aboutLinks, copy, frames, releases, targetVersion } from "../fixtures/u
 import { UpdateContent, UpdateHistoryContent } from "../modules/updates";
 
 export default () => [
-  ...frames.map(({ name, ...frame }) => (
-    <Frame
-      key={name}
-      name={name}
-      {...frame}
-      capture={{ region: "应用更新", viewport: "1280x800" }}
-    >
-      <PanelShell className="gap-3 p-5">
-        <PanelHeader title={copy.title} close={false} />
-        <UpdateContent state={name} />
-      </PanelShell>
-    </Frame>
-  )),
+  <Frame
+    name={frames[0].name}
+    title={frames[0].title}
+    fixture={frames[0].fixture}
+    samples={frames
+      .slice(1)
+      .map(({ name, title, fixture }) => ({ name, title, fixture, state: "update=" + name }))}
+    links={Object.fromEntries(
+      frames.flatMap(({ name, links }) =>
+        Object.entries(links ?? {}).map(([selector, target]) => [
+          `[data-adg-state="update=${name}"] ${selector}`,
+          target,
+        ]),
+      ),
+    )}
+    capture={{ region: "应用更新", viewport: "1280x800" }}
+  >
+    <PanelShell className="gap-3 p-5">
+      <PanelHeader title={copy.title} close={false} />
+      {frames.map(({ name }) => (
+        <div key={name} className="contents" data-adg-state={"update=" + name} hidden={name !== frames[0].name}>
+          <UpdateContent state={name} />
+        </div>
+      ))}
+    </PanelShell>
+  </Frame>,
   <Frame
     key="history"
     width={592}
@@ -54,12 +67,7 @@ export default () => [
           trailingNavSlot={
             <Button size="sm" variant="ghost">
               {copy.experimental}
-              <ChevronRight
-                size={14}
-                strokeWidth={1.75}
-                absoluteStrokeWidth
-                aria-hidden="true"
-              />
+              <ChevronRight size={14} strokeWidth={1.75} absoluteStrokeWidth aria-hidden="true" />
             </Button>
           }
         />

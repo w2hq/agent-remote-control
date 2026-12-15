@@ -11,7 +11,7 @@ import { relayForms, taskDetailLayoutPreview } from "../fixtures/timeline";
 import { EmptyTaskBody } from "../modules/tasks";
 
 const existing = () => relayForms.map(({ name, state, title, links }) => (
-  <Frame name={name} title={title} links={links} subjects="StatePill TimelineSurface"
+  <Frame name={name} stateOf={name === "relay-running" ? undefined : "relay-running"} title={title} links={links} subjects="StatePill TimelineSurface"
     fixture={name} capture={{ selector: ".dialog:has(.task-detail-layer)", viewport: "1280x1100" }}>
     <RelayTimeline state={state} />
   </Frame>

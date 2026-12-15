@@ -175,45 +175,84 @@ export function TaskCard({ task, form, attention = false, emptyBody, metaAction,
 export default () => [
   <Frame name="shared-task-card-forms" width={720}>
     <div className="grid w-full grid-cols-2 items-start gap-4 bg-canvas p-6">
-      {(['summary', 'detail'] as const).map(form => <TaskCard task={tasks.find(task => task.id === 'finished')!} form={form} />)}
+      {(["summary", "detail"] as const).map((form) => (
+        <TaskCard task={tasks.find((task) => task.id === "finished")!} form={form} />
+      ))}
     </div>
   </Frame>,
   <Frame name="task-card-aurora" width={864}>
     <div className="grid w-full grid-cols-3 gap-4 bg-canvas p-6">
-      {auroraForms.map(({ phase, name, activity }) => <section className="flex min-w-0 flex-col gap-2">
-        <h2 className="text-small text-text-secondary">{name}</h2>
-        <TaskCard task={{ ...tasks[2], phase, activity, snapshot: [], steps: [], prompt: undefined, change: undefined }} form="detail" />
-      </section>)}
+      {auroraForms.map(({ phase, name, activity }) => (
+        <section className="flex min-w-0 flex-col gap-2">
+          <h2 className="text-small text-text-secondary">{name}</h2>
+          <TaskCard
+            task={{ ...tasks[2], phase, activity, snapshot: [], steps: [], prompt: undefined, change: undefined }}
+            form="detail"
+          />
+        </section>
+      ))}
     </div>
   </Frame>,
-  ...Object.entries(origins).filter(([name]) => ['local', 'antigravityToCodex', 'remote', 'member', 'offline'].includes(name))
-    .map(([name, steps]) => <Frame name={`origin-chain-${name}`} subjects="OriginChain"><OriginChain steps={steps} /></Frame>),
-  ...['finished', 'offline'].map(id => <Frame name={`task-summary-${id}`} width={260}>
-    <TaskCard task={tasks.find(task => task.id === id)!} form="summary" />
-  </Frame>),
-  ...snapshotForms.map(({ name, id }) => <Frame name={`task-snapshot-${name}`} width={260}>
-    <TaskCard task={tasks.find(task => task.id === id)!} form="detail" />
-  </Frame>),
-  <Frame name="task-snapshot-loading" width={260}>
-    <TaskCard task={tasks.find(task => task.id === 'finished')!} form="detail" emptyBody={
-      <div className="flex flex-col gap-2" role="status" aria-label="Loading content">
-        <div className="flex flex-col gap-[6px] border-l-2 border-border-strong py-[3px] pl-2" aria-hidden="true">
-          <span className="block h-[10px] w-[86%] rounded-progress bg-surface-sunken" />
-          <span className="block h-[10px] w-[58%] rounded-progress bg-surface-sunken" />
-        </div>
-        <div className="flex h-4 items-center gap-[6px]" aria-hidden="true">
-          <span className="block size-3 shrink-0 rounded-full bg-surface-sunken" />
-          <span className="block h-[10px] w-[52%] rounded-progress bg-surface-sunken" />
-        </div>
-        <div className="flex flex-col gap-[6px] py-[3px]" aria-hidden="true">
-          <span className="block h-[10px] w-[94%] rounded-progress bg-surface-sunken" />
-          <span className="block h-[10px] w-[78%] rounded-progress bg-surface-sunken" />
-          <span className="block h-[10px] w-[44%] rounded-progress bg-surface-sunken" />
-        </div>
-      </div>
-    } />
-  </Frame>,
-  ...(['failed', 'interrupted'] as const).map(exception => <Frame name={`task-summary-${exception}`} width={260}>
-    <TaskCard task={{ ...tasks.find(task => task.id === 'finished')!, exception }} form="summary" />
-  </Frame>),
+  <Frame
+    variants={Object.entries(origins)
+      .filter(([name]) => ["local", "antigravityToCodex", "remote", "member", "offline"].includes(name))
+      .map(([name, steps]) => ({
+        name: `origin-chain-${name}`,
+        subjects: "OriginChain",
+        children: <OriginChain steps={steps} />,
+      }))}
+  />,
+  <Frame
+    width={260}
+    variants={[
+      ...["finished", "offline"].map((id) => ({
+        name: `task-summary-${id}`,
+        children: <TaskCard task={tasks.find((task) => task.id === id)!} form="summary" />,
+      })),
+      ...(["failed", "interrupted"] as const).map((exception) => ({
+        name: `task-summary-${exception}`,
+        children: (
+          <TaskCard task={{ ...tasks.find((task) => task.id === "finished")!, exception }} form="summary" />
+        ),
+      })),
+    ]}
+  />,
+  <Frame
+    width={260}
+    variants={[
+      ...snapshotForms.map(({ name, id }) => ({
+        name: `task-snapshot-${name}`,
+        children: <TaskCard task={tasks.find((task) => task.id === id)!} form="detail" />,
+      })),
+      {
+        name: "task-snapshot-loading",
+        children: (
+          <TaskCard
+            task={tasks.find((task) => task.id === "finished")!}
+            form="detail"
+            emptyBody={
+              <div className="flex flex-col gap-2" role="status" aria-label="Loading content">
+                <div
+                  className="flex flex-col gap-[6px] border-l-2 border-border-strong py-[3px] pl-2"
+                  aria-hidden="true"
+                >
+                  <span className="block h-[10px] w-[86%] rounded-progress bg-surface-sunken" />
+                  <span className="block h-[10px] w-[58%] rounded-progress bg-surface-sunken" />
+                </div>
+                <div className="flex h-4 items-center gap-[6px]" aria-hidden="true">
+                  <span className="block size-3 shrink-0 rounded-full bg-surface-sunken" />
+                  <span className="block h-[10px] w-[52%] rounded-progress bg-surface-sunken" />
+                </div>
+                <div className="flex flex-col gap-[6px] py-[3px]" aria-hidden="true">
+                  <span className="block h-[10px] w-[94%] rounded-progress bg-surface-sunken" />
+                  <span className="block h-[10px] w-[78%] rounded-progress bg-surface-sunken" />
+                  <span className="block h-[10px] w-[44%] rounded-progress bg-surface-sunken" />
+                </div>
+              </div>
+            }
+          />
+        ),
+      },
+    ]}
+  />,
 ];

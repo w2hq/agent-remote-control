@@ -140,6 +140,7 @@ export default () =>
           key={`device-pair-${state}-${locale}`}
           width={592}
           name={`device-pair-${state}-${locale}`}
+          stateOf={state === "input" ? undefined : `device-pair-input-${locale}`}
           fixture={`device-pair-${state}-${locale}@light`}
           capture={{ selector: ".device-dialog", viewport: "1280x800" }}
         >

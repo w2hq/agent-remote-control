@@ -60,7 +60,7 @@ export default () => [
       'button[aria-label^="Open task detail:"]': 'surfaces/task-detail#relay-done',
     }} width={1240} locale="zh-CN" fixture="homepage-task-daily-overflow" capture={{ page: true, viewport: '1240x695', origin: '0 0' }}
     note="When a day exceeds two rows, the last cell in the second row shows the stack and the hidden task count."><HomepageTaskDayGroups /></Frame>,
-  <Frame name="daily-task-groups-expanded" title="按天分组 · 展开"
+  <Frame name="daily-task-groups-expanded" stateOf="daily-task-groups-collapsed" title="按天分组 · 展开"
     links={{
       'button[aria-expanded=true]': '#daily-task-groups-collapsed',
       'button[aria-label^="Open task detail:"]': 'surfaces/task-detail#relay-done',

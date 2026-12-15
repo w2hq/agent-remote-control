@@ -203,27 +203,24 @@ export function SourceOnboarding({ step }: { step: OnboardingStep }) {
 }
 
 export default () => [
-  ...onboardingFrames
-    .filter((step) => step.name.startsWith("source-"))
-    .map((step) => (
-      <Frame
-        key={step.name}
-        name={`source-onboarding-${step.body === "source-local" ? "local" : step.body}`}
-        subjects={step.body === "empty" ? "SetupAction" : undefined}
-        width={632}
-      >
-        <div className="w-full bg-surface-raised">
-          <SourceOnboarding step={step} />
-        </div>
-      </Frame>
-    )),
+  <Frame
+    width={632}
+    variants={onboardingFrames
+      .filter((step) => step.name.startsWith("source-"))
+      .map((step) => ({
+        title: step.frameTitle,
+        name: `source-onboarding-${step.body === "source-local" ? "local" : step.body}`,
+        subjects: step.body === "empty" ? "SetupAction" : undefined,
+        children: (
+          <div className="w-full bg-surface-raised">
+            <SourceOnboarding step={step} />
+          </div>
+        ),
+      }))}
+  />,
   <Frame key="setup-action" name="setup-action" subjects="SetupAction" width={632}>
     <div className="w-full bg-surface-raised">
-      <SetupAction
-        icon="plus"
-        label={sourceCopy.addConnection}
-        description={sourceCopy.addDescription}
-      />
+      <SetupAction icon="plus" label={sourceCopy.addConnection} description={sourceCopy.addDescription} />
     </div>
   </Frame>,
 ];

@@ -9,6 +9,10 @@ export default () =>
   onboardingFrames.map((step) => (
     <Frame
       name={step.name}
+      stateOf={
+        step.name === "source-empty" ? "source-connection" :
+        step.name.startsWith("stacked-") && step.name !== "stacked-method" ? "stacked-method" : undefined
+      }
       title={step.frameTitle}
       subjects={step.subjects}
       links={step.links}

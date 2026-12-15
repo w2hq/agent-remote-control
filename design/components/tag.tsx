@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Frame, Icon } from "adg";
 import { Badge } from "@/components/kit";
-import { forms } from "../fixtures/tags";
+import { disclosureText, forms } from "../fixtures/tags";
 
 export function Tag({
   children,
@@ -127,14 +127,38 @@ export function Disclosure({
 }
 
 export default () => [
-  <Frame key="claim" name="claim"><Tag form="claim">Account switch</Tag></Frame>,
-  <Frame key="resource" name="resource"><Tag form="resource">Agent</Tag></Frame>,
-  <Frame key="status-ready" name="status-ready"><Tag form="status" tone="success" icon="check">Granted</Tag></Frame>,
-  <Frame key="status-missing" name="status-missing"><Tag form="status" tone="warning" icon="circle">Missing</Tag></Frame>,
-  <Frame key="status-unknown" name="status-unknown"><Tag form="status" icon="circle">Unknown</Tag></Frame>,
-  ...forms.map(({ name, text }) => (
-    <Frame key={name} name={name === "disclosure" ? name : `tag-${name}`}>
-      {name === "disclosure" ? <Disclosure>{text}</Disclosure> : <Tag form={name}>{text}</Tag>}
-    </Frame>
-  )),
+  <Frame
+    variants={[
+      { name: "claim", children: <Tag form="claim">Account switch</Tag> },
+      { name: "resource", children: <Tag form="resource">Agent</Tag> },
+      {
+        name: "status-ready",
+        children: (
+          <Tag form="status" tone="success" icon="check">
+            Granted
+          </Tag>
+        ),
+      },
+      {
+        name: "status-missing",
+        children: (
+          <Tag form="status" tone="warning" icon="circle">
+            Missing
+          </Tag>
+        ),
+      },
+      {
+        name: "status-unknown",
+        children: (
+          <Tag form="status" icon="circle">
+            Unknown
+          </Tag>
+        ),
+      },
+      ...forms.map(({ name, text }) => ({ name: `tag-${name}`, children: <Tag form={name}>{text}</Tag> })),
+    ]}
+  />,
+  <Frame name="disclosure">
+    <Disclosure>{disclosureText}</Disclosure>
+  </Frame>,
 ];

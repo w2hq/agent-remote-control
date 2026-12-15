@@ -165,31 +165,19 @@ export function SingleChoice({
   );
 }
 export default () => [
-  <Frame name="pills">
-    <SingleChoice {...choiceExamples.theme} options={themeOptions} />
-  </Frame>,
-  <Frame name="dropdown">
-    <SingleChoice
-      {...choiceExamples.theme}
-      options={themeOptions}
-      dropdown
-    />
-  </Frame>,
+  <Frame
+    variants={[
+      { name: "pills", children: <SingleChoice {...choiceExamples.theme} options={themeOptions} /> },
+      { name: "dropdown", children: <SingleChoice {...choiceExamples.theme} options={themeOptions} dropdown /> },
+      { name: "tabs", children: <SingleChoice {...choiceExamples.tabs} options={tabsOptions} tabs /> },
+    ]}
+  />,
+
   <Frame name="navigation" subjects="BrandMark" width={216}>
-    <SingleChoice
-      {...choiceExamples.navigation}
-      options={navigationOptions}
-      navigation
-    />
+    <SingleChoice {...choiceExamples.navigation} options={navigationOptions} navigation />
   </Frame>,
-  <Frame name="tabs">
-    <SingleChoice {...choiceExamples.tabs} options={tabsOptions} tabs />
-  </Frame>,
+
   <Frame name="option-card" width={394}>
-    <SingleChoice
-      {...choiceExamples.optionCard}
-      options={cardOptions}
-      optionCards
-    />
+    <SingleChoice {...choiceExamples.optionCard} options={cardOptions} optionCards />
   </Frame>,
 ];

@@ -473,60 +473,177 @@ export function RelayTimeline({ state, handback }: { state: "running" | "waiting
 }
 
 export default () => [
-  <Frame name="desktop-backend-arc" width={200} fixture="task-owner-backend-arc" capture={{ selector: '[data-dispatch-backend="arc"]' }}>
+  <Frame
+    name="desktop-backend-arc"
+    width={200}
+    fixture="task-owner-backend-arc"
+    capture={{ selector: '[data-dispatch-backend="arc"]' }}
+  >
     <DispatchBackendTag backend="arc" label="ARC App Server" />
   </Frame>,
-  <Frame name="desktop-backend-shared" width={340} fixture="task-owner-backend-shared" capture={{ selector: '[data-dispatch-backend="shared"]' }}>
+  <Frame
+    name="desktop-backend-shared"
+    width={340}
+    fixture="task-owner-backend-shared"
+    capture={{ selector: '[data-dispatch-backend="shared"]' }}
+  >
     <DispatchBackendTag backend="shared" label="共享 Codex 后台" reason="无法连接 ARC App Server" />
   </Frame>,
-  <Frame name="desktop-handback-running" width={440}>
-    <div className="flex items-center gap-2"><HandbackStatus state="running" /></div>
-  </Frame>,
-  <Frame name="desktop-handback-held" width={440}><HandbackStatus state="held" /></Frame>,
+  <Frame
+    width={440}
+    variants={[
+      {
+        name: "desktop-handback-running",
+        children: (
+          <div className="flex items-center gap-2">
+            <HandbackStatus state="running" />
+          </div>
+        ),
+      },
+      { name: "desktop-handback-held", children: <HandbackStatus state="held" /> },
+    ]}
+  />,
 
-  <Frame name="relay-route" width={420}><RelayRoute label={relayCopy.kind.dispatch} time="13:58" /></Frame>,
-  ...(["dispatch", "queued", "local"] as const).map((kind) => (
-    <Frame name={`relay-message-${kind}`} width={512}>
-      <div className="w-full bg-surface-raised">
-        <RelayMessage kind={kind} text={kind === "queued" ? relayTurns.queued.prompt : undefined}
-          time={kind === "queued" ? relayTurns.queued.time : undefined} />
-      </div>
-    </Frame>
-  )),
-  ...([
-    ["thought", s.thought], ["thought-expanded", { ...s.thought, expanded: true }], ["thinking", s.thinking],
-    ["say", s.say], ["say-streaming", s.streaming], ["tools", s.tools], ["edit", s.edit], ["failed", s.failed],
-    ["live", s.live], ["request", s.request], ["answered", s.answered], ["answered-unknown", s.answeredUnknown],
-  ] as const).map(([name, step]) => (
-    <Frame name={`timeline-step-${name}`} subjects="TimelineStep" width={512}>
-      <ol className="w-full bg-surface-raised"><TimelineStep step={step} /></ol>
-    </Frame>
-  )),
+  <Frame name="relay-route" width={420}>
+    <RelayRoute label={relayCopy.kind.dispatch} time="13:58" />
+  </Frame>,
+  <Frame
+    width={512}
+    variants={(["dispatch", "queued", "local"] as const).map((kind) => ({
+      name: `relay-message-${kind}`,
+      children: (
+        <div className="w-full bg-surface-raised">
+          <RelayMessage
+            kind={kind}
+            text={kind === "queued" ? relayTurns.queued.prompt : undefined}
+            time={kind === "queued" ? relayTurns.queued.time : undefined}
+          />
+        </div>
+      ),
+    }))}
+  />,
+  <Frame
+    width={512}
+    variants={(
+      [
+        ["thought", s.thought],
+        ["thought-expanded", { ...s.thought, expanded: true }],
+        ["thinking", s.thinking],
+        ["say", s.say],
+        ["say-streaming", s.streaming],
+        ["tools", s.tools],
+        ["edit", s.edit],
+        ["failed", s.failed],
+        ["live", s.live],
+        ["request", s.request],
+        ["answered", s.answered],
+        ["answered-unknown", s.answeredUnknown],
+      ] as const
+    ).map(([name, step]) => ({
+      name: `timeline-step-${name}`,
+      subjects: "TimelineStep",
+      children: (
+        <ol className="w-full bg-surface-raised">
+          <TimelineStep step={step} />
+        </ol>
+      ),
+    }))}
+  />,
   <Frame name="timeline-rail" width={512}>
     <div className="w-full bg-surface-raised">
-      <TimelineRail live status={`${relayCopy.working} · 1 分 12 秒`} steps={[s.thought, s.say, s.tools, s.edit, s.live]} />
+      <TimelineRail
+        live
+        status={`${relayCopy.working} · 1 分 12 秒`}
+        steps={[s.thought, s.say, s.tools, s.edit, s.live]}
+      />
     </div>
   </Frame>,
-  <Frame name="timeline-fold" width={512}><div className="w-full bg-surface-raised"><TimelineFold /></div></Frame>,
-  <Frame name="timeline-fold-failed" width={512}>
-    <div className="w-full bg-surface-raised"><TimelineFold failed expanded /></div>
+  <Frame
+    width={512}
+    variants={[
+      {
+        name: "timeline-fold",
+        children: (
+          <div className="w-full bg-surface-raised">
+            <TimelineFold />
+          </div>
+        ),
+      },
+      {
+        name: "timeline-fold-failed",
+        children: (
+          <div className="w-full bg-surface-raised">
+            <TimelineFold failed expanded />
+          </div>
+        ),
+      },
+    ]}
+  />,
+
+  <Frame name="relay-reply" width={512}>
+    <div className="w-full bg-surface-raised">
+      <RelayReply />
+    </div>
   </Frame>,
-  <Frame name="relay-reply" width={512}><div className="w-full bg-surface-raised"><RelayReply /></div></Frame>,
-  <Frame name="relay-request" width={512}><div className="w-full bg-surface-raised"><RelayRequest /></div></Frame>,
-  <Frame name="relay-failure" width={512}><div className="w-full bg-surface-raised"><RelayFailure /></div></Frame>,
-  <Frame name="timeline-plan-dock" links={{ 'button[aria-expanded=false]': '#timeline-plan-dock-expanded' }} width={512}><div className="w-full bg-surface-raised"><TimelinePlanDock /></div></Frame>,
-  <Frame name="timeline-plan-dock-expanded" links={{ 'button[aria-expanded=true]': 'back' }} width={512}>
-    <div className="w-full bg-surface-raised"><TimelinePlanDock expanded /></div>
+  <Frame name="relay-request" width={512}>
+    <div className="w-full bg-surface-raised">
+      <RelayRequest />
+    </div>
   </Frame>,
+  <Frame name="relay-failure" width={512}>
+    <div className="w-full bg-surface-raised">
+      <RelayFailure />
+    </div>
+  </Frame>,
+  <Frame
+    width={512}
+    variants={[
+      {
+        name: "timeline-plan-dock",
+        links: { "button[aria-expanded=false]": "#timeline-plan-dock-expanded" },
+        children: (
+          <div className="w-full bg-surface-raised">
+            <TimelinePlanDock />
+          </div>
+        ),
+      },
+      {
+        name: "timeline-plan-dock-expanded",
+        links: { "button[aria-expanded=true]": "back" },
+        children: (
+          <div className="w-full bg-surface-raised">
+            <TimelinePlanDock expanded />
+          </div>
+        ),
+      },
+    ]}
+  />,
+
   <Frame name="timeline-earlier-turn" width={512}>
-    <div className="w-full bg-surface-raised"><TimelineEarlierTurn /></div>
+    <div className="w-full bg-surface-raised">
+      <TimelineEarlierTurn />
+    </div>
   </Frame>,
-  <Frame name="timeline-earlier-turn-failed" width={310} fixture="timeline-history-outcomes"
-    capture={{ selector: '.task-turn:has(.task-previous-turn[data-state="failed"])', viewport: "390x844" }}>
-    <div className="w-full bg-surface-raised"><TimelineEarlierTurn state="failed" /></div>
+  <Frame
+    name="timeline-earlier-turn-failed"
+    stateOf="timeline-earlier-turn"
+    width={310}
+    fixture="timeline-history-outcomes"
+    capture={{ selector: '.task-turn:has(.task-previous-turn[data-state="failed"])', viewport: "390x844" }}
+  >
+    <div className="w-full bg-surface-raised">
+      <TimelineEarlierTurn state="failed" />
+    </div>
   </Frame>,
-  <Frame name="timeline-earlier-turn-interrupted" width={310} fixture="timeline-history-outcomes"
-    capture={{ selector: '.task-turn:has(.task-previous-turn[data-state="interrupted"])', viewport: "390x844" }}>
-    <div className="w-full bg-surface-raised"><TimelineEarlierTurn state="interrupted" turn={relayCopy.secondTurn} /></div>
+  <Frame
+    name="timeline-earlier-turn-interrupted"
+    stateOf="timeline-earlier-turn"
+    width={310}
+    fixture="timeline-history-outcomes"
+    capture={{ selector: '.task-turn:has(.task-previous-turn[data-state="interrupted"])', viewport: "390x844" }}
+  >
+    <div className="w-full bg-surface-raised">
+      <TimelineEarlierTurn state="interrupted" turn={relayCopy.secondTurn} />
+    </div>
   </Frame>,
 ];

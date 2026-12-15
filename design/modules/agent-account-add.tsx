@@ -48,6 +48,7 @@ export default () =>
     <Frame
       key={name}
       name={name}
+      stateOf={flow === "expired" ? "reauth-waiting" : undefined}
       links={flow === "expired" ? { 'button[data-slot=button]': '#reauth-waiting' } : undefined}
       width={592}
       fixture={`agent-account-${name}`}

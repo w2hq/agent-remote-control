@@ -7,6 +7,7 @@ export default () =>
     <Frame
       key={name}
       name={name}
+      stateOf={name === "current" ? undefined : "current"}
       title={title}
       links={links}
       width={name === "current" ? 1280 : 992}

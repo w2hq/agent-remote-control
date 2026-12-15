@@ -16,11 +16,33 @@ export function FilePath({ directory, filename, fullPath, full = false }: { dire
 }
 
 export default () => [
-  <Frame name="project"><ProjectLabel name="Acceptance" path="/workspace/acceptance" /></Frame>,
-  <Frame name="file-relative" width={200}>
-    <FilePath directory="packages/connector/src/" filename="session.ts" fullPath="/workspace/acceptance/packages/connector/src/session.ts" />
+  <Frame name="project">
+    <ProjectLabel name="Acceptance" path="/workspace/acceptance" />
   </Frame>,
-  <Frame name="file-full" width={200}>
-    <FilePath full directory="packages/connector/src/" filename="session.ts" fullPath="/workspace/acceptance/packages/connector/src/session.ts" />
-  </Frame>,
+  <Frame
+    width={200}
+    variants={[
+      {
+        name: "file-relative",
+        children: (
+          <FilePath
+            directory="packages/connector/src/"
+            filename="session.ts"
+            fullPath="/workspace/acceptance/packages/connector/src/session.ts"
+          />
+        ),
+      },
+      {
+        name: "file-full",
+        children: (
+          <FilePath
+            full
+            directory="packages/connector/src/"
+            filename="session.ts"
+            fullPath="/workspace/acceptance/packages/connector/src/session.ts"
+          />
+        ),
+      },
+    ]}
+  />,
 ];

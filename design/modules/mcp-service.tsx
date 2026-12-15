@@ -198,38 +198,31 @@ export function Prompt({
   );
 }
 
-const mcp_serviceFrames = () => [
-  <Frame key="mcp-service-expanded" name="mcp-service-expanded" width={912}>
-    <div className="w-full bg-surface-raised">
-      <McpService service={services.docs} failed={false} expanded />
-    </div>
-  </Frame>,
-  <Frame key="mcp-service-http-failed" name="mcp-service-http-failed" width={912}>
-    <div className="w-full bg-surface-raised">
-      <McpService service={services.docs} failed expanded={false} />
-    </div>
-  </Frame>,
-  <Frame key="mcp-service-command-failed" name="mcp-service-command-failed" width={912}>
-    <div className="w-full bg-surface-raised">
-      <McpService service={services.index} failed expanded={false} />
-    </div>
-  </Frame>,
-  <Frame key="mcp-service-off" name="mcp-service-off" width={912}>
-    <div className="w-full bg-surface-raised">
-      <McpService service={services.archive} failed={false} expanded={false} />
-    </div>
-  </Frame>,
-  <Frame key="mcp-import-prompt" name="mcp-import-prompt" width={520}>
+const serviceStates = [
+  { name: "expanded", service: services.docs, failed: false, expanded: true },
+  { name: "http-failed", service: services.docs, failed: true, expanded: false },
+  { name: "command-failed", service: services.index, failed: true, expanded: false },
+  { name: "off", service: services.archive, failed: false, expanded: false },
+];
+
+export default () => [
+  <Frame
+    width={912}
+    variants={serviceStates.map(({ name, ...props }) => ({
+      name: "mcp-service-" + name,
+      children: (
+        <div className="w-full bg-surface-raised">
+          <McpService {...props} />
+        </div>
+      ),
+    }))}
+  />,
+  <Frame name="mcp-import-prompt" width={520}>
     <div className="w-full bg-surface-raised">
       <McpImportPrompt />
     </div>
   </Frame>,
-];
-
-const promptFrames = () => (
-  <Frame key="prompt-default" name="prompt-default" width={520}>
+  <Frame name="prompt-default" width={520}>
     <Prompt {...promptExample} />
-  </Frame>
-);
-
-export default () => [...mcp_serviceFrames(), promptFrames()];
+  </Frame>,
+];

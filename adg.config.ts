@@ -45,7 +45,7 @@ const prepared: Partial<Record<string, Preparation>> = {
 };
 
 export default {
-  requires: '>=0.17.18',
+  requires: '>=0.21.0',
   design: 'design',
   check: {
     strictLayers: true,

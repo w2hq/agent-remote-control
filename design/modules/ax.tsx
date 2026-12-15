@@ -141,63 +141,35 @@ export function AXBoard({ form }: { form: AXForm }) {
   );
 }
 
+const statusExamples = [axOpenEntries[0], axOpenEntries[3], axClosedEntries[0], axClosedEntries[3]];
+
 export default () => [
-  <Frame key="ax-status-badge-open" name="ax-status-badge-open" width={70}>
-    <LocaleProvider locale="zh-CN">
-      <div className="flex w-full bg-surface-subtle">
-        <AXStatusBadge status="open" />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="ax-entry-row-open" name="ax-entry-row-open" width={772}>
-    <LocaleProvider locale="zh-CN">
-      <div className="w-full bg-surface-raised">
-        <AXEntryRow entry={axOpenEntries[0]} />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="ax-status-badge-triaged" name="ax-status-badge-triaged" width={70}>
-    <LocaleProvider locale="zh-CN">
-      <div className="flex w-full bg-surface-subtle">
-        <AXStatusBadge status="triaged" />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="ax-entry-row-triaged" name="ax-entry-row-triaged" width={772}>
-    <LocaleProvider locale="zh-CN">
-      <div className="w-full bg-surface-raised">
-        <AXEntryRow entry={axOpenEntries[3]} />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="ax-status-badge-fixed" name="ax-status-badge-fixed" width={70}>
-    <LocaleProvider locale="zh-CN">
-      <div className="flex w-full bg-surface-subtle">
-        <AXStatusBadge status="fixed" />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="ax-entry-row-fixed" name="ax-entry-row-fixed" width={772}>
-    <LocaleProvider locale="zh-CN">
-      <div className="w-full bg-surface-raised">
-        <AXEntryRow entry={axClosedEntries[0]} />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="ax-status-badge-wontfix" name="ax-status-badge-wontfix" width={70}>
-    <LocaleProvider locale="zh-CN">
-      <div className="flex w-full bg-surface-subtle">
-        <AXStatusBadge status="wontfix" />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="ax-entry-row-wontfix" name="ax-entry-row-wontfix" width={772}>
-    <LocaleProvider locale="zh-CN">
-      <div className="w-full bg-surface-raised">
-        <AXEntryRow entry={axClosedEntries[3]} />
-      </div>
-    </LocaleProvider>
-  </Frame>,
+  <Frame
+    width={70}
+    variants={statusExamples.map(({ status }) => ({
+      name: `ax-status-badge-${status}`,
+      children: (
+        <LocaleProvider locale="zh-CN">
+          <div className="flex w-full bg-surface-subtle">
+            <AXStatusBadge status={status} />
+          </div>
+        </LocaleProvider>
+      ),
+    }))}
+  />,
+  <Frame
+    width={772}
+    variants={statusExamples.map((entry) => ({
+      name: `ax-entry-row-${entry.status}`,
+      children: (
+        <LocaleProvider locale="zh-CN">
+          <div className="w-full bg-surface-raised">
+            <AXEntryRow entry={entry} />
+          </div>
+        </LocaleProvider>
+      ),
+    }))}
+  />,
   <Frame key="ax-entry-detail" name="ax-entry-detail" width={772}>
     <LocaleProvider locale="zh-CN">
       <div className="w-full bg-surface-raised">

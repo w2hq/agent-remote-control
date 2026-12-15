@@ -53,9 +53,6 @@ export function IconButton({
   );
 }
 
-export default () =>
-  iconButtonForms.map(({ name, ...props }) => (
-    <Frame key={name} name={name}>
-      <IconButton {...props} />
-    </Frame>
-  ));
+export default () => (
+  <Frame variants={iconButtonForms.map(({ name, ...props }) => ({ name, children: <IconButton {...props} /> }))} />
+);

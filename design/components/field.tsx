@@ -57,16 +57,22 @@ export function Field({
 }
 
 export default () => [
-  ...fieldForms.map(({ name, value, ...props }) => (
-    <Frame key={`field-${name}`} name={name === "default" ? "field" : `field-${name}`} width={280}>
-      <Field {...props}>
-        <Input value={value} invalid={!!props.error} />
-      </Field>
-    </Frame>
-  )),
-  ...fieldForms.map(({ name, value, error }) => (
-    <Frame key={`input-${name}`} name={name === "default" ? "input" : `input-${name}`} width={280}>
-      <Input value={value} invalid={!!error} className="w-full" />
-    </Frame>
-  )),
+  <Frame
+    width={280}
+    variants={fieldForms.map(({ name, value, ...props }) => ({
+      name: name === "default" ? "field" : `field-${name}`,
+      children: (
+        <Field {...props}>
+          <Input value={value} invalid={!!props.error} />
+        </Field>
+      ),
+    }))}
+  />,
+  <Frame
+    width={280}
+    variants={fieldForms.map(({ name, value, error }) => ({
+      name: name === "default" ? "input" : `input-${name}`,
+      children: <Input value={value} invalid={!!error} className="w-full" />,
+    }))}
+  />,
 ];

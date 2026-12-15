@@ -7,6 +7,7 @@ export default () =>
     <Frame
       key={form}
       name={form}
+      stateOf={form === "closed" ? "open" : undefined}
       title={title}
       links={links}
       width={992}

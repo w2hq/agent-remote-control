@@ -80,8 +80,12 @@ export function QuotaCards({ windows, heading }: { windows: readonly QuotaReadin
   );
 }
 
-export default () => quotaSpecimens.map(({ name, ...window }) => (
-  <Frame name={`quota-card-${name}`} width={300}>
-    <QuotaCards windows={[window]} />
-  </Frame>
-));
+export default () => (
+  <Frame
+    width={300}
+    variants={quotaSpecimens.map(({ name, ...window }) => ({
+      name: `quota-card-${name}`,
+      children: <QuotaCards windows={[window]} />,
+    }))}
+  />
+);

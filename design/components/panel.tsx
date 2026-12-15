@@ -328,28 +328,34 @@ export default () => {
       width={992}
       note="Desktop XL WorkspaceShell in its host slot; the shell width caps at 960px."
     >
-      <Panel title={panelExample.title} actions={actions}>{content}</Panel>
+      <Panel title={panelExample.title} actions={actions}>
+        {content}
+      </Panel>
     </Frame>,
     <Frame key="dialog" name="dialog" width={592}>
-      <Dialog title={panelExample.title} actions={actions}>{content}</Dialog>
+      <Dialog title={panelExample.title} actions={actions}>
+        {content}
+      </Dialog>
     </Frame>,
     <Frame key="panel-shell" name="panel-shell" width={560}>
       <PanelShell>{content}</PanelShell>
     </Frame>,
-    ...dismissalForms
-      .filter((form) => form.name !== "dialog-running-cancellable")
-      .map(({ name, state, note }) => (
-        <Frame key={name} name={name} width={592} note={note}>
-          <Dialog
-            title={dismissalCopy.title}
-            footer={<DialogDismissalFooter state={state} />}
-          >
-            <Field label={dismissalCopy.field}>
-              <Input value={dismissalCopy.value} />
-            </Field>
-          </Dialog>
-        </Frame>
-      )),
+    <Frame
+      width={592}
+      variants={dismissalForms
+        .filter((form) => form.name !== "dialog-running-cancellable")
+        .map(({ name, state, note }) => ({
+          name,
+          note,
+          children: (
+            <Dialog title={dismissalCopy.title} footer={<DialogDismissalFooter state={state} />}>
+              <Field label={dismissalCopy.field}>
+                <Input value={dismissalCopy.value} />
+              </Field>
+            </Dialog>
+          ),
+        }))}
+    />,
     <Frame key="panel-header" name="panel-header" width={512}>
       <div className="w-full bg-surface-raised text-text">
         <PanelHeader title={panelExample.title} actions={actions} />

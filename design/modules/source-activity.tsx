@@ -76,16 +76,19 @@ export function Notice({
 }
 
 export default () => [
-  ...[false, true].map((history) => (
-  <Frame name={history ? "history" : "dispatches"} width={440}>
-    <div className="w-full bg-surface-raised"><SourceTaskGroups history={history} /></div>
-  </Frame>
-)),
+  <Frame
+    width={440}
+    variants={[false, true].map((history) => ({
+      name: history ? "history" : "dispatches",
+      children: (
+        <div className="w-full bg-surface-raised">
+          <SourceTaskGroups history={history} />
+        </div>
+      ),
+    }))}
+  />,
   <Frame key="danger" name="notice-danger" width={560}>
-    <Notice
-      title={noticeExample.title}
-      action={<Button icon="copy">{noticeExample.copy}</Button>}
-    >
+    <Notice title={noticeExample.title} action={<Button icon="copy">{noticeExample.copy}</Button>}>
       <p className="text-text">{noticeExample.detail}</p>
       <div className="mt-[2px] font-mono text-caption leading-4 text-text-secondary">
         {noticeExample.diagnostic.map((line, i) => (

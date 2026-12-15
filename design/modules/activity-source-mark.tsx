@@ -6,6 +6,10 @@ export function SourceMark({ inline = false, children }: { inline?: boolean; chi
   </span>;
 }
 export default () => [
-  <Frame name="badge"><SourceMark /></Frame>,
-  <Frame name="inline"><SourceMark inline /></Frame>,
+  <Frame
+    variants={[
+      { name: "badge", children: <SourceMark /> },
+      { name: "inline", children: <SourceMark inline /> },
+    ]}
+  />,
 ];

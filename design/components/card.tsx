@@ -48,15 +48,19 @@ export function CardContent({ children }: { children?: ReactNode }) {
 }
 
 export default () => [
-  ...cardForms.map(({ name, variant, text }) => (
-    <Frame key={name} name={name} width={560}>
-      <Card variant={variant}>
-        <div className="flex h-[88px] items-center justify-center font-mono text-caption text-text-tertiary">
-          {text}
-        </div>
-      </Card>
-    </Frame>
-  )),
+  <Frame
+    width={560}
+    variants={cardForms.map(({ name, variant, text }) => ({
+      name,
+      children: (
+        <Card variant={variant}>
+          <div className="flex h-[88px] items-center justify-center font-mono text-caption text-text-tertiary">
+            {text}
+          </div>
+        </Card>
+      ),
+    }))}
+  />,
   ...[
     { name: "card-header", Part: CardHeader },
     { name: "card-content", Part: CardContent },

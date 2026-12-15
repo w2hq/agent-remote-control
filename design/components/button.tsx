@@ -47,9 +47,11 @@ export function Button({
   );
 }
 
-export default () =>
-  buttonForms.map(({ name, text, ...props }) => (
-    <Frame key={name} name={name}>
-      <Button {...props}>{text}</Button>
-    </Frame>
-  ));
+export default () => (
+  <Frame
+    variants={buttonForms.map(({ name, text, ...props }) => ({
+      name,
+      children: <Button {...props}>{text}</Button>,
+    }))}
+  />
+);

@@ -14,6 +14,7 @@ export default () =>
     <Frame
       key={name}
       name={name}
+      stateOf={name === "ready" ? undefined : "ready"}
       title={title}
       links={links}
       fixture={`mcp-hub-${name}-dark`}

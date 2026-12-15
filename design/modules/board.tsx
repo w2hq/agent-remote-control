@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Frame } from "adg";
 import {
   Activity,
@@ -188,65 +189,55 @@ export function CoordinationBoard({
   );
 }
 
+function onBoard(content: ReactNode) {
+  return (
+    <LocaleProvider locale="en">
+      <div className="w-full bg-surface-raised">{content}</div>
+    </LocaleProvider>
+  );
+}
+
 export default () => [
-  <Frame key="board-row-attention" name="board-row-attention" subjects="BoardRow" width={772}>
-    <LocaleProvider locale="en">
-      <div className="w-full bg-surface-raised">
-        <BoardRow row={boardGroups[0].rows[0]} />
-      </div>
-    </LocaleProvider>
+  <Frame
+    width={772}
+    variants={[
+      {
+        name: "board-row-attention",
+        subjects: "BoardRow",
+        children: onBoard(<BoardRow row={boardGroups[0].rows[0]} />),
+      },
+      {
+        name: "board-row-passive",
+        subjects: "BoardRow",
+        children: onBoard(<BoardRow row={boardGroups[0].rows[5]} />),
+      },
+      {
+        name: "board-row-long",
+        subjects: "BoardRow",
+        children: onBoard(<BoardRow row={boardGroups[1].rows[2]} />),
+      },
+    ]}
+  />,
+  <Frame
+    width={772}
+    variants={[
+      { name: "board-section-attention", children: onBoard(<BoardSection group={boardGroups[0]} attention />) },
+      {
+        name: "board-section-partial",
+        children: onBoard(
+          <BoardSection group={{ ...boardGroups[0], rows: boardGroups[0].rows.slice(0, 2) }} attention partial />,
+        ),
+      },
+    ]}
+  />,
+  <Frame name="board-feedback-gap" width={772}>
+    {onBoard(<BoardFeedback gap />)}
   </Frame>,
-  <Frame key="board-row-passive" name="board-row-passive" subjects="BoardRow" width={772}>
-    <LocaleProvider locale="en">
-      <div className="w-full bg-surface-raised">
-        <BoardRow row={boardGroups[0].rows[5]} />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="board-row-long" name="board-row-long" subjects="BoardRow" width={772}>
-    <LocaleProvider locale="en">
-      <div className="w-full bg-surface-raised">
-        <BoardRow row={boardGroups[1].rows[2]} />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="board-section-attention" name="board-section-attention" width={772}>
-    <LocaleProvider locale="en">
-      <div className="w-full bg-surface-raised">
-        <BoardSection group={boardGroups[0]} attention />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="board-section-partial" name="board-section-partial" width={772}>
-    <LocaleProvider locale="en">
-      <div className="w-full bg-surface-raised">
-        <BoardSection
-          group={{ ...boardGroups[0], rows: boardGroups[0].rows.slice(0, 2) }}
-          attention
-          partial
-        />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="board-feedback-gap" name="board-feedback-gap" width={772}>
-    <LocaleProvider locale="en">
-      <div className="w-full bg-surface-raised">
-        <BoardFeedback gap />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="board-filters-current" name="board-filters-current" width={772}>
-    <LocaleProvider locale="en">
-      <div className="w-full bg-surface-raised">
-        <BoardFilters />
-      </div>
-    </LocaleProvider>
-  </Frame>,
-  <Frame key="board-filters-activity" name="board-filters-activity" width={772}>
-    <LocaleProvider locale="en">
-      <div className="w-full bg-surface-raised">
-        <BoardFilters activity />
-      </div>
-    </LocaleProvider>
-  </Frame>,
+  <Frame
+    width={772}
+    variants={[
+      { name: "board-filters-current", children: onBoard(<BoardFilters />) },
+      { name: "board-filters-activity", children: onBoard(<BoardFilters activity />) },
+    ]}
+  />,
 ];

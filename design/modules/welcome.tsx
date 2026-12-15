@@ -62,18 +62,18 @@ export function Welcome() {
 }
 
 export default () => [
-  ...welcomeOptions.map((option, i) => (
-    <Frame
-      key={option.icon}
-      name={i === 0 ? "welcome-choice-local" : "welcome-choice-remote"}
-      width={308}
-      height={178}
-    >
-      <div className="grid h-full w-full bg-surface-raised">
-        <WelcomeChoice option={option} />
-      </div>
-    </Frame>
-  )),
+  <Frame
+    width={308}
+    height={178}
+    variants={welcomeOptions.map((option, i) => ({
+      name: i === 0 ? "welcome-choice-local" : "welcome-choice-remote",
+      children: (
+        <div className="grid h-full w-full bg-surface-raised">
+          <WelcomeChoice option={option} />
+        </div>
+      ),
+    }))}
+  />,
   <Frame key="welcome-status" name="welcome-status" width={632}>
     <div className="w-full bg-surface-raised">
       <WelcomeStatus />

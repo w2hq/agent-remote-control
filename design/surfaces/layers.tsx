@@ -74,7 +74,7 @@ export default () => [
   workspaceFrame('workspace-cap', 'settings-about-light', '设置工作区', { ...closeWorkspace, ...aboutLinks }),
   ...slots.map(({ height, ...frame }) => {
     const scene = topologyScenes[frame.name], node = frame.name === 'node-panel';
-    return <Frame {...frame} width={scene.width} height={scene.height}
+    return <Frame {...frame} stateOf={node ? undefined : 'workspace-fit'} width={scene.width} height={scene.height}
       capture={{page:true,origin:'0 0',viewport:`${scene.width}x${scene.height}`}}>
       <div className="relative" style={{width:scene.width,height:scene.height}}>
         <HomepageScene scene={scene} chrome={node}/>

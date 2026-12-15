@@ -40,9 +40,6 @@ export function Tile({
     </span>
   );
 }
-export default () =>
-  forms.map(({ name, icon }) => (
-    <Frame name={name}>
-      <Tile icon={icon} form={name} />
-    </Frame>
-  ));
+export default () => (
+  <Frame variants={forms.map(({ name, icon }) => ({ name, children: <Tile icon={icon} form={name} /> }))} />
+);
