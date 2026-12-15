@@ -1,6 +1,6 @@
 ---
 name: swarm-arc
-description: Use ONLY when the user explicitly invokes /swarm-arc to run an Antigravity Swarm UI board backed by Agent Remote Control (ARC) execution with lightweight thin-proxy workers and independent verification, without affecting native /swarm.
+description: Run an Antigravity Swarm UI board backed by Agent Remote Control (ARC) execution with lightweight thin-proxy workers and independent verification.
 disable-model-invocation: true
 ---
 
@@ -12,7 +12,7 @@ Run this workflow only when `/swarm-arc` is explicitly invoked. The coordinator 
 
 1. Read ARC `dispatch_policy` once (prefer bundled `agent-remote-control_local` MCP `query`; fallback `arc cli control dispatch_policy --stdin`). Workers must not repeat `guide` or policy discovery.
 2. Call `swarm(action:"models")` and pick a reliable lightweight Antigravity worker tier (`flash-low`, `flash-medium`, `carbon-low`, `oss`). Respect explicit user model choices; leave execution Agent models to ARC `dispatch_policy`.
-3. Require explicit user authorization before dispatching Claude Code CLI. If ARC is unavailable after retry, finish small wrap-ups natively and pause broad refactors (>= 5 core source files) until ARC recovers.
+3. Require explicit user authorization before dispatching Claude Code CLI. If ARC is unavailable after retry, report the failure and wait for confirmation before changing execution strategy.
 
 ## 2. Create the Lightweight Board
 
