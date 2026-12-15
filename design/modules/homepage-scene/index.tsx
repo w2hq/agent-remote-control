@@ -27,9 +27,9 @@ const homepageSpecimen = () => <Frame name="idle" subjects="AgentIcon" width={12
   capture={{ page: true, origin: '0 0', viewport: '1280x800' }}><HomepageScene scene={topologyScenes.idle} /></Frame>;
 
 const capsuleSpecimens = () => [
-  ...capsuleForms.filter(form => !['unread', 'compact'].includes(form.name)).map(({ name, state, compact, wing, brand = 'codex', label = 'Codex' }, index) => {
+  ...capsuleForms.filter(form => !['unread', 'compact'].includes(form.name)).map(({ name, title, state, compact, wing, brand = 'codex', label = 'Codex' }, index) => {
     const model = nodeCapsuleLayout(state, compact);
-    return <Frame name={`capsule-${name}`} subjects={name === 'idle' ? 'NodeCapsule AgentIcon' : 'NodeCapsule'} width={model.width} height={48}
+    return <Frame name={`capsule-${name}`} title={title} subjects={name === 'idle' ? 'NodeCapsule AgentIcon' : 'NodeCapsule'} width={model.width} height={48}
       note={index === 0 ? "The quota ring is the capsule outline. Logo anchor stays fixed; width and the outer port use the topology spring 210/26; reduced motion is direct." : undefined}>
       <div className="flex h-12" style={{ width: model.width }}>
         {wing === 'left' && <span className="flex-1" />}
@@ -60,7 +60,7 @@ const taskActivityFrames = () => [
   </Frame>
 ];
 
-const nodeCapsuleFrames = () => <Frame name="capsule" subjects="NodeCapsule" width={132} height={48}>
+const nodeCapsuleFrames = () => <Frame name="capsule" title="并行任务" subjects="NodeCapsule" width={132} height={48}>
   <NodeCapsule label="Codex" graphic={<BrandMark brand="codex" size={38}/>} mark={<BrandMark brand="codex" size={28}/>} state={{running:2,steps:['reading','thinking']}}/>
 </Frame>;
 
@@ -71,8 +71,8 @@ const topologyNodeFrames = () => (
 );
 
 const topologyMarkFrames = () => [
-  ...markForms.map(({ name, note, ...props }) => (
-    <Frame name={name} subjects="TopologyMark" note={note}>
+  ...markForms.map(({ name, title, note, ...props }) => (
+    <Frame name={name} title={title} subjects="TopologyMark" note={note}>
       <TopologyMark {...props} />
     </Frame>
   )),

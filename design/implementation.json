@@ -1607,6 +1607,10 @@
         {
           "source": "design/modules/homepage-scene/node-capsule.tsx",
           "part": "NodeCapsule"
+        },
+        {
+          "source": "design/modules/homepage-scene/node-capsule.tsx",
+          "part": "CapsuleRing"
         }
       ]
     },

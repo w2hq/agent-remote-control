@@ -51,6 +51,10 @@ function CapsuleItem({ item }: { item: Item }) {
   </span>;
 }
 
+export function CapsuleRing(props: Parameters<typeof CapsuleRingView>[0]) {
+  return <CapsuleRingView {...props} />;
+}
+
 export function NodeCapsule({ state, label, graphic, mark, readings, used, neutralRing = false, compact = false, wing = 'right', expanded }: {
   state?: NodeTaskState; label: string; graphic: ReactNode; mark?: ReactNode; readings?: readonly AgentIconReading[];
   used?: boolean; neutralRing?: boolean; compact?: boolean; wing?: 'left' | 'right'; expanded?: boolean;
@@ -74,7 +78,7 @@ export function NodeCapsule({ state, label, graphic, mark, readings, used, neutr
       style={{ width, transform: mirror ? 'scaleX(-1)' : undefined }}>
       {model.active ? <>
         <span className="absolute inset-[1.5px] rounded-full bg-surface shadow-sm" />
-        <CapsuleRingView className="pointer-events-none absolute inset-0" width={width} readings={readings} used={used} mirrored={mirror} />
+        <CapsuleRing className="pointer-events-none absolute inset-0" width={width} readings={readings} used={used} mirrored={mirror} />
         <button data-adg-to={panel} aria-label={`Open ${label} panel`} aria-expanded={expanded}
           className="absolute left-0 top-0 z-10 flex size-12 items-center justify-center rounded-full"
           style={{ transform: mirror ? 'scaleX(-1)' : undefined }}><span className="flex scale-[.92]">{mark ?? graphic}</span></button>
@@ -85,7 +89,7 @@ export function NodeCapsule({ state, label, graphic, mark, readings, used, neutr
               transform: mirror ? 'scaleX(-1)' : undefined }}><CapsuleItem item={item} /></span>)}
         </button>
       </> : <span className="absolute left-0 top-0 flex size-12" style={{ transform: mirror ? 'scaleX(-1)' : undefined }}>
-        {neutralRing && <CapsuleRingView className="pointer-events-none absolute inset-0" width={48} />}
+        {neutralRing && <CapsuleRing className="pointer-events-none absolute inset-0" width={48} />}
         {graphic}</span>}
 
     </span>

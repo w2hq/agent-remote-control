@@ -42,22 +42,22 @@ export const ringCopy = {
 };
 
 export const markForms = [
-  { name: "topology-mark", note: "Both arcs healthy. Hover or keyboard focus reveals the center controls." },
-  { name: "topology-mark-hover", revealed: true, note: "Both center dots stay active across the center trigger area." },
+  { name: "topology-mark", title: "连接正常", note: "Both arcs healthy. Hover or keyboard focus reveals the center controls." },
+  { name: "topology-mark-hover", title: "悬停", revealed: true, note: "Both center dots stay active across the center trigger area." },
   {
-    name: "topology-mark-remote-unhealthy",
+    name: "topology-mark-remote-unhealthy", title: "远程连接异常",
     remote: "unhealthy",
     revealed: true,
     note: "An expected remote transport is unavailable. View connections and Recover remote connections remain available.",
   },
   {
-    name: "topology-mark-core-unhealthy",
+    name: "topology-mark-core-unhealthy", title: "核心异常",
     core: "unhealthy",
     revealed: true,
     note: "Core is unavailable and no remote connection is expected to run.",
   },
   {
-    name: "topology-mark-both-unhealthy",
+    name: "topology-mark-both-unhealthy", title: "全部异常",
     remote: "unhealthy",
     core: "unhealthy",
     note: "Both checks failed. The remote recovery panel explains the Core prerequisite when it blocks remote access.",
