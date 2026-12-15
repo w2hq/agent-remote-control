@@ -10,8 +10,9 @@ import { relayForms, taskDetailLayoutPreview } from "../fixtures/timeline";
 
 import { EmptyTaskBody } from "../modules/tasks";
 
-const existing = () => relayForms.map(({ name, state }) => (
-  <Frame name={name} fixture={name} capture={{ selector: ".dialog:has(.task-detail-layer)", viewport: "1280x1100" }}>
+const existing = () => relayForms.map(({ name, state, title, links }) => (
+  <Frame name={name} title={title} links={links} subjects="StatePill TimelineSurface"
+    fixture={name} capture={{ selector: ".dialog:has(.task-detail-layer)", viewport: "1280x1100" }}>
     <RelayTimeline state={state} />
   </Frame>
 ));
@@ -59,10 +60,17 @@ function TaskDetailLayoutPreview() {
 
 export default () => [
   ...existing(),
-  <Frame name="task-detail-empty-body" width={512} locale="zh-CN" fixture="task-detail-empty-body" capture={{ selector: '.timeline-entries > .task-empty-body', viewport: '1040x720' }}>
+  <Frame name="task-detail-empty-body" title="暂无正文"
+    links={{
+      'button': '#task-detail-running-layout',
+    }} width={512} locale="zh-CN" fixture="task-detail-empty-body" capture={{ selector: '.timeline-entries > .task-empty-body', viewport: '1040x720' }}>
     <div className="flex h-[256px] w-full bg-surface-raised"><EmptyTaskBody state="empty" detail /></div>
   </Frame>,
-  <Frame name="task-detail-running-layout" width={560} locale="zh-CN" fixture="task-detail-running-layout"
+  <Frame name="task-detail-running-layout" title="执行详情"
+    links={{
+      '[aria-label="返回"]': 'back',
+      '[aria-label="打开 Codex"]': 'surfaces/agent-panel#overview',
+    }} width={560} locale="zh-CN" fixture="task-detail-running-layout"
     capture={{ selector: ".dialog:has(.task-detail-layer)", viewport: "1280x800" }}>
     <TaskDetailLayoutPreview />
   </Frame>,

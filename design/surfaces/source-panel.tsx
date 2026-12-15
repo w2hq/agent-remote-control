@@ -45,14 +45,23 @@ function SourcePanel({
 }
 export default () => [
   <Frame
-    name="dispatches"
+    name="dispatches" title="控制源派发" subjects="SourcePanelHeader"
+    links={{
+      'button[aria-label^="Open task detail:"]': 'surfaces/task-detail#relay-running',
+    }}
     fixture="source-panel"
     capture={{ region: "Claude", viewport: "1280x800" }}
   >
     <SourcePanel form="dispatches" />
   </Frame>,
   <Frame
-    name="history"
+    name="history" title="派发历史"
+    links={{
+      '[aria-label*="awaiting-approval"]': 'surfaces/task-detail#relay-needs-you',
+      '[aria-label*="running dispatch"]': 'surfaces/task-detail#relay-running',
+      '[aria-label*="completed dispatch" i]': 'surfaces/task-detail#relay-done',
+      '[aria-label*="Failed execution"]': 'surfaces/task-detail#relay-failed',
+    }}
     fixture="dispatch-states"
     capture={{ region: "Claude", viewport: "1280x800" }}
     note="The dispatch body scrolls within the 800px viewport."
@@ -60,7 +69,7 @@ export default () => [
     <SourcePanel form="history" />
   </Frame>,
   <Frame
-    name="platform"
+    name="platform" title="平台连接" subjects="SourcePanelHeader"
     fixture="source-panel"
     capture={{
       region: "Anthropic",
@@ -70,7 +79,7 @@ export default () => [
   >
     <SourcePanel form="platform" />
   </Frame>,
-  <Frame name="loading" fixture="source-panel-loading" capture={{ selector: ".layer-panel", viewport: "1280x800" }}>
+  <Frame name="loading" title="加载控制源" fixture="source-panel-loading" capture={{ selector: ".layer-panel", viewport: "1280x800" }}>
     <SourcePanel form="loading" />
   </Frame>,
 ];

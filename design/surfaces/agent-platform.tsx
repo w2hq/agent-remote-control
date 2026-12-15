@@ -55,10 +55,18 @@ function Platform({
   );
 }
 
+const accountLinks = { 'header button[data-slot=button]': 'modules/agent-account-add#claude-add' };
+
 export default () => [
   <Frame
     key="accounts"
-    name="accounts"
+    name="accounts" title="Claude Code 账户"
+    links={{
+      ...accountLinks,
+      '[data-slot=card]:first-child [aria-label="编辑别名"],[data-slot=card]:first-child h3 button': 'modules/agent-account#edit-account-alias',
+      '[data-slot=card]:nth-child(2) [aria-label="移除账号"]': 'modules/agent-account#remove-account',
+      '[data-slot=card] > div > button[data-slot=button]': 'modules/agent-account-add#reauth-waiting',
+    }}
     fixture="agent-platform-lifecycle"
     capture={{
       selector: ".dialog:has(.agent-platform-view)",
@@ -69,7 +77,7 @@ export default () => [
   </Frame>,
   <Frame
     key="empty"
-    name="empty"
+    name="empty" title="暂无账户" links={accountLinks}
     fixture="agent-platform-empty"
     capture={{
       selector: ".dialog:has(.agent-platform-view)",
@@ -80,7 +88,7 @@ export default () => [
   </Frame>,
   <Frame
     key="loading"
-    name="loading"
+    name="loading" title="加载账户" links={accountLinks}
     fixture="agent-platform-loading"
     capture={{
       selector: ".dialog:has(.agent-platform-view)",

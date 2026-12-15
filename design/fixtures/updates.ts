@@ -20,11 +20,19 @@ export const releases = [
   },
 ] as const;
 
+export const aboutLinks = {
+  '[aria-label="Update history"], [aria-label="更新记录"]': "surfaces/updates#history",
+  ".settings-about nav div button": "surfaces/settings#experimental",
+};
+
+const later = { "footer button:first-child": "#settings" };
+const downloadAction = { ...later, "footer button:last-child": "#downloading" };
+
 export const frames = [
-  { name: "available", fixture: "updates-available-panel" },
-  { name: "downloading", fixture: "updates-downloading" },
-  { name: "download-failed", fixture: "updates-download-failed" },
-  { name: "installing", fixture: "updates-installing" },
+  { name: "available", title: "发现新版本", links: downloadAction, fixture: "updates-available-panel" },
+  { name: "downloading", title: "正在下载", links: later, fixture: "updates-downloading" },
+  { name: "download-failed", title: "下载失败", links: downloadAction, fixture: "updates-download-failed" },
+  { name: "installing", title: "正在安装", links: undefined, fixture: "updates-installing" },
 ] as const;
 
 export const download = { percent: 58, amount: "18.3 / 31.6 MB" };

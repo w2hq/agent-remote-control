@@ -113,7 +113,7 @@ export function ModelEffort() {
   );
 }
 export default () => [
-  <Frame name="picker" fixture="model-picker"
+  <Frame name="picker" links={{ '[aria-label="Default model"]': '#menu' }} fixture="model-picker"
     capture={{ selector: ".spec-picker", viewport: "1280x800" }}><ModelEffortPicker /></Frame>,
   <Frame name="menu" fixture="model-menu"
     capture={{ selector: "[role=menu]", viewport: "1280x800" }}><ModelMenu /></Frame>,

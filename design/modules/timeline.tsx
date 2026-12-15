@@ -498,7 +498,7 @@ export default () => [
     ["say", s.say], ["say-streaming", s.streaming], ["tools", s.tools], ["edit", s.edit], ["failed", s.failed],
     ["live", s.live], ["request", s.request], ["answered", s.answered], ["answered-unknown", s.answeredUnknown],
   ] as const).map(([name, step]) => (
-    <Frame name={`timeline-step-${name}`} width={512}>
+    <Frame name={`timeline-step-${name}`} subjects="TimelineStep" width={512}>
       <ol className="w-full bg-surface-raised"><TimelineStep step={step} /></ol>
     </Frame>
   )),
@@ -514,8 +514,8 @@ export default () => [
   <Frame name="relay-reply" width={512}><div className="w-full bg-surface-raised"><RelayReply /></div></Frame>,
   <Frame name="relay-request" width={512}><div className="w-full bg-surface-raised"><RelayRequest /></div></Frame>,
   <Frame name="relay-failure" width={512}><div className="w-full bg-surface-raised"><RelayFailure /></div></Frame>,
-  <Frame name="timeline-plan-dock" width={512}><div className="w-full bg-surface-raised"><TimelinePlanDock /></div></Frame>,
-  <Frame name="timeline-plan-dock-expanded" width={512}>
+  <Frame name="timeline-plan-dock" links={{ 'button[aria-expanded=false]': '#timeline-plan-dock-expanded' }} width={512}><div className="w-full bg-surface-raised"><TimelinePlanDock /></div></Frame>,
+  <Frame name="timeline-plan-dock-expanded" links={{ 'button[aria-expanded=true]': 'back' }} width={512}>
     <div className="w-full bg-surface-raised"><TimelinePlanDock expanded /></div>
   </Frame>,
   <Frame name="timeline-earlier-turn" width={512}>

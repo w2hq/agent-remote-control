@@ -77,13 +77,25 @@ function AgentPanel({ history = "long", portrait = false, desktop = false }: {
     </PanelShell>
   );
 }
+const agentLinks = { '[aria-label=settings]': 'surfaces/settings#agent-detail' };
+const historyLinks = {
+  ...agentLinks,
+  '[aria-label^="Open task detail: Review"]': 'surfaces/task-detail#relay-done',
+};
+
 export default () => [
-  <Frame name="antigravity-desktop" fixture="antigravity-platform"
+  <Frame name="antigravity-desktop" title="Antigravity Desktop" subjects="AgentIcon" links={agentLinks} fixture="antigravity-platform"
     capture={{ region: "Antigravity", viewport: "1280x800" }}>
     <AgentPanel history="empty" desktop />
   </Frame>,
   <Frame
-    name="overview"
+    name="overview" title="Codex 概览" subjects="AgentIcon AgentTaskHistory"
+    links={{
+      ...historyLinks,
+      '[aria-label^="Open task detail: Confirm"]': 'surfaces/task-detail#relay-needs-you',
+      '[aria-label^="Open task detail: Verify"]': 'surfaces/task-detail#relay-running',
+      '[aria-label=refresh-cw]': '#loading',
+    }}
     fixture="agent-panel"
     capture={{ region: "Codex", viewport: "1280x800" }}
     note="The header stays visible while the body scrolls within the 800px viewport."
@@ -91,19 +103,19 @@ export default () => [
     <AgentPanel />
   </Frame>,
   <Frame
-    name="empty"
+    name="empty" title="暂无任务" links={agentLinks}
     fixture="agent-panel-empty"
     capture={{ region: "Codex", viewport: "1280x800" }}
   >
     <AgentPanel history="empty" />
   </Frame>,
-  <Frame name="short" fixture="agent-panel-short" capture={{ region: "Codex", viewport: "1280x800" }}>
+  <Frame name="short" title="最近任务" subjects="AgentTaskHistory" links={historyLinks} fixture="agent-panel-short" capture={{ region: "Codex", viewport: "1280x800" }}>
     <AgentPanel history="short" />
   </Frame>,
-  <Frame name="loading" fixture="agent-panel-loading" capture={{ region: "Codex", viewport: "1280x800" }}>
+  <Frame name="loading" title="加载任务" links={{ ...agentLinks, '[aria-label=refresh-cw]': '#overview' }} fixture="agent-panel-loading" capture={{ region: "Codex", viewport: "1280x800" }}>
     <AgentPanel history="loading" />
   </Frame>,
-  <Frame name="centered-portrait" fixture="agent-panel-short"
+  <Frame name="centered-portrait" title="竖屏面板" links={historyLinks} fixture="agent-panel-short"
     capture={{ region: "Codex", viewport: "640x800" }}>
     <AgentPanel history="short" portrait />
   </Frame>,

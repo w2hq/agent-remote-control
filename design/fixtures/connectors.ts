@@ -15,8 +15,8 @@ export const details = [
   ],
 ];
 export const frames = [
-  { name: "connected", platform: "openai", title: "OpenAI" },
-  { name: "empty", platform: "google", title: "Google" },
+  { name: "connected", platform: "openai", title: "OpenAI", frameTitle: "已连接平台" },
+  { name: "empty", platform: "google", title: "Google", frameTitle: "未连接平台" },
 ];
 
 export const copy = {

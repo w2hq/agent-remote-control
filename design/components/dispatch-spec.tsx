@@ -124,5 +124,5 @@ export function DispatchSpec({
 export default () => [
   <Frame name="dispatch-spec-standard"><DispatchSpec {...dispatchExample} /></Frame>,
   <Frame name="dispatch-spec-unmapped"><DispatchSpec model={dispatchExample.model} effort="Custom" /></Frame>,
-  ...effortGaugeForms.map(({ name, ...props }) => <Frame name={`effort-gauge-${name}`}><EffortGauge {...props} size={80} /></Frame>),
+  ...effortGaugeForms.map(({ name, ...props }) => <Frame name={`effort-gauge-${name}`} subjects="EffortGauge"><EffortGauge {...props} size={80} /></Frame>),
 ];

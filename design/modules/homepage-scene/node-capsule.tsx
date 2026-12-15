@@ -62,6 +62,10 @@ export function NodeCapsule({ state, label, graphic, mark, readings, used, neutr
     state?.unread ? `${state.unread} completed unread` : '', ...(state?.steps ?? []).map(s => stepCopy[s]),
   ].filter(Boolean).join(', ');
   const width = model.width;
+  const panel = wing === 'left'
+    ? label === 'Personal' ? 'surfaces/source-panel#dispatches' : 'surfaces/source-panel#history'
+    : label === 'Codex' ? 'surfaces/agent-panel#overview'
+      : label === 'Claude Code' ? 'surfaces/agent-platform#accounts' : 'surfaces/settings#agents';
   const mirror = wing === 'left';
   const buttonLeft = 40;
   return <span data-free className="relative inline-flex size-12 shrink-0" data-capsule-logo-anchor
@@ -71,10 +75,10 @@ export function NodeCapsule({ state, label, graphic, mark, readings, used, neutr
       {model.active ? <>
         <span className="absolute inset-[1.5px] rounded-full bg-surface shadow-sm" />
         <CapsuleRingView className="pointer-events-none absolute inset-0" width={width} readings={readings} used={used} mirrored={mirror} />
-        <button aria-label={`Open ${label} panel`} aria-expanded={expanded}
+        <button data-adg-to={panel} aria-label={`Open ${label} panel`} aria-expanded={expanded}
           className="absolute left-0 top-0 z-10 flex size-12 items-center justify-center rounded-full"
           style={{ transform: mirror ? 'scaleX(-1)' : undefined }}><span className="flex scale-[.92]">{mark ?? graphic}</span></button>
-        <button aria-label={`${label}: ${summary}. Open Tasks`} title={summary}
+        <button data-adg-to="surfaces/homepage-tasks#grouped-task-list" aria-label={`${label}: ${summary}. Open Tasks`} title={summary}
           className="absolute top-0 z-10 h-12 rounded-r-full" style={{ left: buttonLeft, width: width - buttonLeft }}>
           {model.items.map((item, i) => <span className="absolute flex size-5 items-center justify-center"
             style={{ left: 24 + (i + 1) * step - disc / 2 - buttonLeft, top: (height - disc) / 2, width: disc,

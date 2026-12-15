@@ -73,7 +73,7 @@ export function TaskDetailHeader({
 }
 export default () => [
   ...relationKinds.map((kind, i) => (
-    <Frame name={`task-relation-${kind}`} width={i === 0 ? 83 : 84}>
+    <Frame name={`task-relation-${kind}`} subjects="TaskRelation" width={i === 0 ? 83 : 84}>
       <div className="flex w-full bg-surface-raised text-meta leading-4"><TaskRelation kind={kind} /></div>
     </Frame>
   )),

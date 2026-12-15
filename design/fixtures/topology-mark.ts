@@ -53,7 +53,7 @@ export const markForms = [
   {
     name: "topology-mark-core-unhealthy",
     core: "unhealthy",
-    revealed: "core",
+    revealed: true,
     note: "Core is unavailable and no remote connection is expected to run.",
   },
   {

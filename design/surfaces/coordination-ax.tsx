@@ -3,10 +3,12 @@ import { AXBoard } from "../modules/ax";
 import { axForms, axClosedEntries, axCopy } from "../fixtures/ax";
 
 export default () =>
-  axForms.map((form) => (
+  axForms.map(({ form, title, links }) => (
     <Frame
       key={form}
       name={form}
+      title={title}
+      links={links}
       width={992}
       fixture={form === "open" ? "coordination-ax-light" : `board-ax-${form}`}
       capture={{

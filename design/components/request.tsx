@@ -148,7 +148,7 @@ export function RequestRouting({
 
 export default () => [
   ...routingForms.map(({ name, status }) => (
-    <Frame name={`request-routing-${name}`} width={name === "actionable-inline" ? undefined : 520}>
+    <Frame name={`request-routing-${name}`} subjects={name === "passive" ? undefined : "RoutingRow"} width={name === "actionable-inline" ? undefined : 520}>
       <RequestRouting
         status={status}
         inline={name === "actionable-inline"}
@@ -160,7 +160,7 @@ export default () => [
   <Frame name="permission-card" width={312}>
     <div className="w-full bg-surface-raised"><PermissionCard /></div>
   </Frame>,
-  <Frame name="routing-row" width={239}>
+  <Frame name="routing-row" subjects="RoutingRow" width={239}>
     <RoutingRow inline={false}><span className="leading-7">{routingForms[0].status}</span></RoutingRow>
   </Frame>,
 ];

@@ -43,6 +43,7 @@ export function OnboardingFooter({ step }: { step: OnboardingStep }) {
     >
       {step.back ? (
         <Button
+          to={step.previous ? `surfaces/setup#${step.previous}` : "back"}
           variant={step.body === "approval" ? "secondary" : "ghost"}
           className={step.body === "approval" ? "min-w-[76px]" : "min-w-16"}
         >
@@ -53,6 +54,7 @@ export function OnboardingFooter({ step }: { step: OnboardingStep }) {
       )}
       {step.action && (
         <Button
+          to={step.next ? `surfaces/setup#${step.next}` : undefined}
           variant="primary"
           busy={step.busy}
           disabled={step.body === "products"}

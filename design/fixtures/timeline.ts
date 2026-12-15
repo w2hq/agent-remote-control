@@ -66,12 +66,30 @@ export const relayFailure = {
   message: "The project check failed after the configuration change.",
   retained: "已记录的改动保留在磁盘上，ARC 未执行回退。",
 };
-export const relayForms = [
-  { name: "relay-running", state: "running" },
-  { name: "relay-needs-you", state: "waiting" },
-  { name: "relay-done", state: "done" },
-  { name: "relay-failed", state: "failed" },
-] as const;
+const expandPlan = {
+  '[data-slot=inspector-body] > div button[aria-expanded=false]': 'modules/timeline#timeline-plan-dock-expanded',
+};
+export const relayForms: {
+  name: string;
+  state: 'running' | 'waiting' | 'done' | 'failed';
+  title: string;
+  links?: Record<string, string>;
+}[] = [
+  { name: "relay-running", state: "running", title: "中继任务 · 运行中", links: expandPlan },
+  {
+    name: "relay-needs-you", state: "waiting", title: "中继任务 · 待确认",
+    links: {
+      ...expandPlan,
+      '[data-slot=card] button[data-slot=button]:nth-child(3)': '#relay-running',
+      '[data-slot=card] button[data-slot=button]:first-child': '#relay-failed',
+    },
+  },
+  { name: "relay-done", state: "done", title: "中继任务 · 已完成" },
+  {
+    name: "relay-failed", state: "failed", title: "中继任务 · 失败",
+    links: { 'article button[data-slot=button]:first-child': '#relay-running' },
+  },
+];
 
 export const taskDetailLayoutPreview = {
   title: "调整应用列表的筛选切换样式",

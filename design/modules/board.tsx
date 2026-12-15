@@ -189,21 +189,21 @@ export function CoordinationBoard({
 }
 
 export default () => [
-  <Frame key="board-row-attention" name="board-row-attention" width={772}>
+  <Frame key="board-row-attention" name="board-row-attention" subjects="BoardRow" width={772}>
     <LocaleProvider locale="en">
       <div className="w-full bg-surface-raised">
         <BoardRow row={boardGroups[0].rows[0]} />
       </div>
     </LocaleProvider>
   </Frame>,
-  <Frame key="board-row-passive" name="board-row-passive" width={772}>
+  <Frame key="board-row-passive" name="board-row-passive" subjects="BoardRow" width={772}>
     <LocaleProvider locale="en">
       <div className="w-full bg-surface-raised">
         <BoardRow row={boardGroups[0].rows[5]} />
       </div>
     </LocaleProvider>
   </Frame>,
-  <Frame key="board-row-long" name="board-row-long" width={772}>
+  <Frame key="board-row-long" name="board-row-long" subjects="BoardRow" width={772}>
     <LocaleProvider locale="en">
       <div className="w-full bg-surface-raised">
         <BoardRow row={boardGroups[1].rows[2]} />

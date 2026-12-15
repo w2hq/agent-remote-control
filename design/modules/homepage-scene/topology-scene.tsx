@@ -1,4 +1,4 @@
-import { type NodeTaskState } from './node-capsule';
+import { nodeCapsuleLayout, type NodeTaskState } from './node-capsule';
 import { TopologyMark } from './topology-mark';
 import { type Brand, BrandMark } from '../../components/brand-mark';
 import { type AgentIconReading, AgentIcon } from './agent-icon';
@@ -47,8 +47,13 @@ export function TopologyScene({ scene }: { scene: TopologySceneData }) {
       const graphic = node.device ? deviceMark : node.wing === 'left'
         ? <BrandMark brand={brand} size={39.81} />
         : <AgentIcon brand={brand} size={44} readings={readings} />;
+      const destination = node.device ? 'modules/device-facts#content'
+        : nodeCapsuleLayout(state).active ? undefined
+        : node.wing === 'left' ? 'surfaces/source-panel#platform'
+        : brand === 'codex' ? 'surfaces/agent-panel#overview'
+        : brand === 'claude-code' ? 'surfaces/agent-platform#accounts' : 'surfaces/settings#agents';
       return <div className="absolute size-11" style={{ left: node.x, top: node.y }}
-        data-topology-node={node.device ? "device" : node.wing === "left" ? "source" : "agent"} data-brand={brand}>
+        data-adg-to={destination}>
         {node.group ? <div style={{ transform: `scale(${node.scale})`, transformOrigin: '22px 22px' }}>
           <TopologyGroup key={node.id} label={node.label} members={Array.from({ length: node.group.count }, () => ({ brand: 'codex' as const }))}
             layout={node.group.layout as 'vertical'} />

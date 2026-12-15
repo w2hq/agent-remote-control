@@ -7,6 +7,11 @@ import { connectionExamples, connectionCopy } from "../fixtures/connection-manag
 export default () => (
   <Frame
     name="overview"
+    title="连接管理"
+    links={{
+      "header button[data-slot=button]": "surfaces/setup#method",
+      '[aria-label="Edit tunnel"]': "surfaces/setup#stacked-secure",
+    }}
     fixture="p3-workspace-add@light"
     capture={{ selector: ".layer-panel", viewport: "1280x800" }}
     width={992}

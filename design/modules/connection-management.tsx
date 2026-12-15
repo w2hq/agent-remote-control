@@ -112,12 +112,12 @@ export function ConnectionList({
 }
 
 export default () => [
-  <Frame key="connection-card-relay" name="connection-card-relay" width={632}>
+  <Frame key="connection-card-relay" name="connection-card-relay" subjects="ConnectionCard" width={632}>
     <div className="w-full bg-surface-raised">
       <ConnectionCard connection={connectionExamples[0]} />
     </div>
   </Frame>,
-  <Frame key="connection-card-tunnel" name="connection-card-tunnel" width={632}>
+  <Frame key="connection-card-tunnel" name="connection-card-tunnel" subjects="ConnectionCard" width={632}>
     <div className="w-full bg-surface-raised">
       <ConnectionCard connection={connectionExamples[1]} />
     </div>

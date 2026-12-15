@@ -73,6 +73,7 @@ const deviceExperimentFrames = () =>
     <Frame
       key={`device-experiment-${enabled ? "on" : "off"}`}
       name={`device-experiment-${enabled ? "on" : "off"}`}
+      links={{ '[role=switch]': enabled ? '#device-experiment-off' : '#device-experiment-on' }}
       width={672}
       fixture={`device-experiment-${enabled ? "on" : "off"}-en@light`}
       capture={{ selector: ".device-experiment", viewport: "1280x800" }}

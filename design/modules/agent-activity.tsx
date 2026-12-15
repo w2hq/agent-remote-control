@@ -23,7 +23,7 @@ export function AgentTaskHistory({ groups }: { groups: typeof agentHistory }) {
   ));
 }
 export default () => (
-  <Frame name="history" width={380}>
+  <Frame name="history" subjects="AgentTaskHistory" width={380}>
     <div className="w-full bg-surface-raised"><AgentTaskHistory groups={[agentHistory[0]]} /></div>
   </Frame>
 );

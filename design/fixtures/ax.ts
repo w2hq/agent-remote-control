@@ -39,7 +39,25 @@ export const axDetail = {
     { time: "11月5日 11:06", text: "本机 · 记录修复", icon: "check" },
   ],
 };
-export const axForms = ["open", "closed", "detail"] as const;
+const boardTabs = {
+  '[role=radio][aria-checked=false]:has(+input[value="current"])': 'surfaces/coordination#current',
+  '[role=radio][aria-checked=false]:has(+input[value="activity"])': 'surfaces/coordination#gap',
+};
+export const axForms: { form: 'open' | 'closed' | 'detail'; title: string; links: Record<string, string> }[] = [
+  {
+    form: 'open', title: 'AX · 未结',
+    links: { ...boardTabs, '[role=radio][aria-checked=false]:has(+input[value="closed"])': '#closed' },
+  },
+  {
+    form: 'closed', title: 'AX · 已关闭',
+    links: {
+      ...boardTabs,
+      '[role=radio][aria-checked=false]:has(+input[value="open"])': '#open',
+      'button[data-slot=card]:first-child': '#detail',
+    },
+  },
+  { form: 'detail', title: 'AX · 记录详情', links: { ...boardTabs, 'button[data-slot=button]': '#closed' } },
+];
 
 export const axStatusLabels = { open: "待处理", triaged: "已分诊", fixed: "已修复", wontfix: "不处理" };
 export const axCopy = {

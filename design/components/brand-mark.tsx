@@ -60,4 +60,4 @@ export function BrandMark({
     </span>
   );
 }
-export default () => <Frame name="brand-mark"><BrandMark brand={iconExampleBrand} size={38} /></Frame>;
+export default () => <Frame name="brand-mark" subjects="BrandMark"><BrandMark brand={iconExampleBrand} size={38} /></Frame>;

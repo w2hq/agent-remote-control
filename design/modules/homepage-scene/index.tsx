@@ -23,13 +23,13 @@ export { type NodeTaskState, capsuleMaximum, nodeCapsuleLayout, NodeCapsule } fr
 export { type TopologyNodeProps, TopologyNode } from './topology-node';
 export { TopologyMark, ArcRecovery } from './topology-mark';
 
-const homepageSpecimen = () => <Frame name="idle" width={1280} height={800} fixture="portrait-topology-0"
+const homepageSpecimen = () => <Frame name="idle" subjects="AgentIcon" width={1280} height={800} fixture="portrait-topology-0"
   capture={{ page: true, origin: '0 0', viewport: '1280x800' }}><HomepageScene scene={topologyScenes.idle} /></Frame>;
 
 const capsuleSpecimens = () => [
   ...capsuleForms.filter(form => !['unread', 'compact'].includes(form.name)).map(({ name, state, compact, wing, brand = 'codex', label = 'Codex' }, index) => {
     const model = nodeCapsuleLayout(state, compact);
-    return <Frame name={`capsule-${name}`} width={model.width} height={48}
+    return <Frame name={`capsule-${name}`} subjects={name === 'idle' ? 'NodeCapsule AgentIcon' : 'NodeCapsule'} width={model.width} height={48}
       note={index === 0 ? "The quota ring is the capsule outline. Logo anchor stays fixed; width and the outer port use the topology spring 210/26; reduced motion is direct." : undefined}>
       <div className="flex h-12" style={{ width: model.width }}>
         {wing === 'left' && <span className="flex-1" />}
@@ -53,14 +53,14 @@ const homepageSceneFrames = () => [homepageSpecimen(), ...capsuleSpecimens()];
 const taskActivityFrames = () => [
   <Frame name="phase-label"><PhaseLabel>Thinking</PhaseLabel></Frame>,
 
-  <Frame name="task-activity-icons">
+  <Frame name="task-activity-icons" subjects="TaskActivityIcon">
     <div className="flex items-center gap-3">
       {[...new Set(recentSteps.map(step => step.kind)), 'waiting' as const].map(kind => <TaskActivityIcon kind={kind} />)}
     </div>
   </Frame>
 ];
 
-const nodeCapsuleFrames = () => <Frame name="capsule" width={132} height={48}>
+const nodeCapsuleFrames = () => <Frame name="capsule" subjects="NodeCapsule" width={132} height={48}>
   <NodeCapsule label="Codex" graphic={<BrandMark brand="codex" size={38}/>} mark={<BrandMark brand="codex" size={28}/>} state={{running:2,steps:['reading','thinking']}}/>
 </Frame>;
 
@@ -72,7 +72,7 @@ const topologyNodeFrames = () => (
 
 const topologyMarkFrames = () => [
   ...markForms.map(({ name, note, ...props }) => (
-    <Frame name={name} note={note}>
+    <Frame name={name} subjects="TopologyMark" note={note}>
       <TopologyMark {...props} />
     </Frame>
   )),

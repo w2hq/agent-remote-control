@@ -9,6 +9,9 @@ export default () =>
   onboardingFrames.map((step) => (
     <Frame
       name={step.name}
+      title={step.frameTitle}
+      subjects={step.subjects}
+      links={step.links}
       width={step.body === "welcome" ? undefined : 592}
       fixture={step.fixture}
       capture={{

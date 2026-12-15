@@ -48,6 +48,7 @@ export default () =>
     <Frame
       key={name}
       name={name}
+      links={flow === "expired" ? { 'button[data-slot=button]': '#reauth-waiting' } : undefined}
       width={592}
       fixture={`agent-account-${name}`}
       capture={{ selector: ".dialog.agent-account-add", viewport: "1280x800" }}

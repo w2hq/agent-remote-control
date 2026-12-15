@@ -187,7 +187,7 @@ export default () => [
     </div>
   </Frame>,
   ...Object.entries(origins).filter(([name]) => ['local', 'antigravityToCodex', 'remote', 'member', 'offline'].includes(name))
-    .map(([name, steps]) => <Frame name={`origin-chain-${name}`}><OriginChain steps={steps} /></Frame>),
+    .map(([name, steps]) => <Frame name={`origin-chain-${name}`} subjects="OriginChain"><OriginChain steps={steps} /></Frame>),
   ...['finished', 'offline'].map(id => <Frame name={`task-summary-${id}`} width={260}>
     <TaskCard task={tasks.find(task => task.id === id)!} form="summary" />
   </Frame>),

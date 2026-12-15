@@ -9,6 +9,7 @@ export type ButtonProps = {
   busy?: boolean;
   presentation?: "record-link";
   anchor?: string;
+  to?: string;
   disabled?: boolean;
   icon?: string;
   children?: ReactNode;
@@ -20,6 +21,7 @@ export function Button({
   presentation,
   busy = false,
   anchor,
+  to,
   disabled,
   icon,
   children,
@@ -31,6 +33,7 @@ export function Button({
       busy={busy}
       disabled={disabled}
       data-adg-id={anchor}
+      data-adg-to={disabled || busy ? undefined : to}
       className={cn(
         presentation === "record-link" && "text-accent! text-meta!",
         extra,

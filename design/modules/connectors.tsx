@@ -103,7 +103,7 @@ export function SourceConnectorSummary({
 }
 
 export default () => [
-  <Frame key="connector-card" name="connector-card" width={672}>
+  <Frame key="connector-card" name="connector-card" subjects="ConnectorCard" width={672}>
     <div className="w-full bg-surface-raised">
       <ConnectorCard />
     </div>
@@ -129,6 +129,7 @@ export default () => [
   <Frame
     key="source-connector-summary"
     name="source-connector-summary"
+    subjects="ConnectorCard"
     width={440}
   >
     <div className="w-full bg-surface-raised">

@@ -42,7 +42,7 @@ function QuotaOverview({ empty = false }: { empty?: boolean }) {
 }
 export default () => [
   <Frame
-    name="overview"
+    name="overview" title="订阅额度"
     fixture="quota-overview"
     capture={{
       selector: ".dialog:has(.usage-overview)",
@@ -53,7 +53,10 @@ export default () => [
     <QuotaOverview />
   </Frame>,
   <Frame
-    name="empty"
+    name="empty" title="暂无额度"
+    links={{
+      'button[data-slot=button]': 'surfaces/settings#display',
+    }}
     fixture="settings-about-dark"
     capture={{
       selector: ".dialog:has(.usage-overview)",

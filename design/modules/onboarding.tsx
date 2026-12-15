@@ -25,14 +25,14 @@ export function SetupImpact({ children }: { children: ReactNode }) {
 const step = onboardingFrames.find((entry) => entry.body === "approval")!;
 
 export default () => [
-  <Frame key="onboarding-steps" name="onboarding-steps" width={632}>
+  <Frame key="onboarding-steps" name="onboarding-steps" subjects="OnboardingSteps" width={632}>
     <LocaleProvider locale="zh-CN">
       <div className="w-full bg-surface-raised">
         <OnboardingSteps step={step} />
       </div>
     </LocaleProvider>
   </Frame>,
-  <Frame key="onboarding-footer" name="onboarding-footer" width={632}>
+  <Frame key="onboarding-footer" name="onboarding-footer" subjects="OnboardingFooter" width={632}>
     <LocaleProvider locale="zh-CN">
       <div className="w-full bg-surface-raised">
         <OnboardingFooter step={step} />

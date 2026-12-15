@@ -6,6 +6,11 @@ import { RelayHostingContent } from "../modules/relay-hosting";
 export default () => (
   <Frame
     name="empty"
+    title="暂无托管中继"
+    links={{
+      "[aria-label=Expand]": "surfaces/layers#workspace-fit",
+      "button[data-slot=button]": "surfaces/layers#deploy-dialog",
+    }}
     fixture="relay-hosting-light"
     capture={{ selector: ".layer-panel", viewport: "1280x800" }}
     width={992}

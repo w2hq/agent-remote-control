@@ -120,27 +120,49 @@ export const boardGroups: BoardGroupData[] = [
     ],
   },
 ];
-export const boardFrames: { name: BoardForm; fixture: string; viewportHeight: number; clicks?: string[] }[] = [
+const ax = { '[role=radio][aria-checked=false]:has(+input[value="ax"])': 'surfaces/coordination-ax#open' };
+const tabs = { ...ax, '[role=radio][aria-checked=false]:has(+input[value="activity"])': '#gap' };
+const retry = { '[data-slot=alert-action] button': '#current' };
+const alerts = {
+  '[aria-label^="Open task detail: Choose"]': 'surfaces/task-detail#relay-needs-you',
+  '[aria-label^="Open task detail: Interrupted"]': 'surfaces/task-detail#relay-failed',
+};
+export const boardFrames: {
+  name: BoardForm;
+  title: string;
+  links: Record<string, string>;
+  fixture: string;
+  viewportHeight: number;
+  clicks?: string[];
+}[] = [
   {
     name: "current",
+    title: "公示牌 · 当前",
+    links: { ...tabs, ...alerts, '[aria-label^="Open task detail: Parallel"]': 'surfaces/task-detail#relay-running' },
     fixture: "coordination-problems",
     viewportHeight: 1800,
     clicks: ["Open board"],
   },
   {
     name: "empty",
+    title: "公示牌 · 空白",
+    links: tabs,
     fixture: "coordination-empty",
     viewportHeight: 800,
     clicks: ["Open board"],
   },
   {
     name: "gap",
+    title: "活动 · 历史记录缺失",
+    links: { ...ax, ...retry, '[role=radio][aria-checked=false]:has(+input[value="current"])': '#current' },
     fixture: "coordination-gap",
     viewportHeight: 800,
     clicks: ["Open board", "Activity"],
   },
   {
     name: "unavailable",
+    title: "公示牌 · 暂不可用",
+    links: { ...tabs, ...alerts, ...retry },
     fixture: "board-unavailable",
     viewportHeight: 800,
   },

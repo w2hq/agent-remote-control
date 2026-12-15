@@ -3,10 +3,12 @@ import { CoordinationBoard } from "../modules/board";
 import { boardFrames, boardCopy } from "../fixtures/board";
 
 export default () =>
-  boardFrames.map(({ name, fixture, viewportHeight, clicks }) => (
+  boardFrames.map(({ name, title, links, fixture, viewportHeight, clicks }) => (
     <Frame
       key={name}
       name={name}
+      title={title}
+      links={links}
       width={name === "current" ? 1280 : 992}
       fixture={fixture}
       capture={{

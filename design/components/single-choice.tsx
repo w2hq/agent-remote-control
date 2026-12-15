@@ -17,6 +17,7 @@ const navigationOptions = platformChoices.map(([value, label]) => ({
     ),
 }));
 export type Choice = {
+  to?: string;
   value: string;
   label: string;
   icon?: string;
@@ -135,6 +136,7 @@ export function SingleChoice({
           <button
             role="radio"
             aria-checked={selected}
+            data-adg-to={selected || disabled || option.disabled ? undefined : option.to}
             disabled={disabled || option.disabled}
             className={`flex items-center ${shape} ${selected
               ? `text-text ${!optionCards ? "font-[650]" : ""} ${!tabs && !optionCards ? "bg-surface-raised shadow-sm" : ""}`
@@ -173,7 +175,7 @@ export default () => [
       dropdown
     />
   </Frame>,
-  <Frame name="navigation" width={216}>
+  <Frame name="navigation" subjects="BrandMark" width={216}>
     <SingleChoice
       {...choiceExamples.navigation}
       options={navigationOptions}

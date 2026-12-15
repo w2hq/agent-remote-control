@@ -4,15 +4,15 @@ import { Button } from "@/components/kit/button";
 import { UpdateAboutView } from "@/components/updates/UpdateAboutView";
 import { LocaleProvider } from "@/i18n/react";
 import { Dialog, PanelHeader, PanelShell } from "../components/panel";
-import { copy, frames, releases, targetVersion } from "../fixtures/updates";
+import { aboutLinks, copy, frames, releases, targetVersion } from "../fixtures/updates";
 import { UpdateContent, UpdateHistoryContent } from "../modules/updates";
 
 export default () => [
-  ...frames.map(({ name, fixture }) => (
+  ...frames.map(({ name, ...frame }) => (
     <Frame
       key={name}
       name={name}
-      fixture={fixture}
+      {...frame}
       capture={{ region: "应用更新", viewport: "1280x800" }}
     >
       <PanelShell className="gap-3 p-5">
@@ -25,6 +25,7 @@ export default () => [
     key="history"
     width={592}
     name="history"
+    title={copy.history}
     fixture="updates-history"
     capture={{
       region: copy.history,
@@ -39,6 +40,8 @@ export default () => [
   <Frame
     key="settings"
     name="settings"
+    title="关于 ARC"
+    links={{ ...aboutLinks, ".setting-control > div > button[data-slot=button]": "#available" }}
     fixture="updates-settings"
     capture={{ selector: ".settings-about", viewport: "1280x800" }}
   >

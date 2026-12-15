@@ -75,7 +75,7 @@ export function RemoveAccount() {
 }
 
 export default () => [
-  <Frame key="account-card" name="account-card" width={440}>
+  <Frame key="account-card" name="account-card" links={{ 'button[aria-label="编辑别名"]': '#edit-account-alias' }} width={440}>
     <AccountCard account={platformAccounts.claude.accounts[0]} />
   </Frame>,
   <Frame

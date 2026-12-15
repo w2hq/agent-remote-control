@@ -71,15 +71,17 @@ export function SetupAction({
   label,
   description,
   badge,
+  method,
 }: {
   icon: string;
   label: string;
   description?: string;
   badge?: string;
-  catalog?: boolean;
+  method?: string;
 }) {
   return (
     <SetupActionCard
+      className={method ? `setup-method-${method}` : "add-connection"}
       icon={actionIcons[icon] ?? Plus}
       label={label}
       description={description}
@@ -139,7 +141,7 @@ export function SourceOnboarding({ step }: { step: OnboardingStep }) {
                 {methods.map((method, i) => (
                   <SetupAction
                     key={method.value}
-                    catalog
+                    method={method.value}
                     icon={sourceCopy.methodIcons[i]}
                     label={method.label}
                     badge={i === 0 ? sourceCopy.recommended : undefined}
@@ -207,6 +209,7 @@ export default () => [
       <Frame
         key={step.name}
         name={`source-onboarding-${step.body === "source-local" ? "local" : step.body}`}
+        subjects={step.body === "empty" ? "SetupAction" : undefined}
         width={632}
       >
         <div className="w-full bg-surface-raised">
@@ -214,7 +217,7 @@ export default () => [
         </div>
       </Frame>
     )),
-  <Frame key="setup-action" name="setup-action" width={632}>
+  <Frame key="setup-action" name="setup-action" subjects="SetupAction" width={632}>
     <div className="w-full bg-surface-raised">
       <SetupAction
         icon="plus"
