@@ -24,6 +24,11 @@ import (
 )
 
 func RunFixture(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	base := os.Getenv("ARC_STATE_DIR")
+	if script, ok := os.LookupEnv("ARC_FIXTURE_SCRIPT"); ok {
+		base = filepath.Dir(script)
+	}
+	fixtureAgentDir = filepath.Join(base, "bin")
 	signal.Ignore(syscall.SIGPIPE)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
@@ -33,8 +38,16 @@ func RunFixture(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return runCLI(ctx, args[1:], stdin, stdout, stderr)
 		case "stdio", "front-door":
 			return exitResult(stderr, runCommand(ctx, args, stdin, stdout, stderr))
-		case "runtime":
-			err := serveRuntime(ctx, false)
+		case "runtime", "daemon":
+			if !filepath.IsAbs(os.Getenv("ARC_STATE_DIR")) {
+				return exitResult(stderr, errors.New("An absolute ARC_STATE_DIR is required for an isolated runtime."))
+			}
+			err := serveRuntime(ctx, args[0] == "daemon")
+			lock, lockErr := lockCore()
+			if lockErr != nil || lock == nil {
+				return exitResult(stderr, errors.Join(err, lockErr, errors.New("Cannot clean up a fixture with another Core owner.")))
+			}
+			defer lock.Close()
 			return exitResult(stderr, errors.Join(err, stopFrontDoor(context.WithoutCancel(ctx))))
 		case "desktop-get":
 			if len(args) < 2 {

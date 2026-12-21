@@ -12,7 +12,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createServer } from 'vite-plus';
 import { requireMainCheckout } from './coding-lane.ts';
 import { developmentConfig, developmentEnvironment, developmentPort, desktopExecutable } from './dev-identity.ts';
-import { coreRequest, processAlive, readCore, stopCore, stopDevelopmentFrontDoor } from './dev-core.ts';
+import { coreRequest, processAlive, readCore, stopCore, finishDevelopmentSession } from './dev-core.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 if (process.argv.length !== 2) throw new Error('Usage: npm run dev.');
@@ -155,18 +155,12 @@ function shutdown() {
     await generation;
     const parent = running?.parent;
     try {
-      await stopApp();
+      if (launched) await finishDevelopmentSession(state, [stopApp]);
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
       process.exitCode = 1;
     }
     if (parent) await rm(parent, { recursive: true, force: true });
-    try {
-      if (launched && !(await readCore(state))) await stopDevelopmentFrontDoor(state);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
     await server?.close();
     if (listener?.listening) {
       const closed = new Promise((resolve) => listener.close(resolve));

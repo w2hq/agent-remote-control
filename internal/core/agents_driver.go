@@ -15,7 +15,13 @@ import (
 	"unicode"
 )
 
+// Only synthetic runtimes install a restricted agent directory.
+var fixtureAgentDir string
+
 func nativeAgentSearchPaths() []string {
+	if fixtureAgentDir != "" {
+		return []string{fixtureAgentDir}
+	}
 	paths := filepath.SplitList(os.Getenv("PATH"))
 	home, _ := os.UserHomeDir()
 	if home != "" {
@@ -70,7 +76,15 @@ func nativeAgentSearchPaths() []string {
 
 func discoverAgentExecutables(name string, paths []string) []string {
 	executable := func(path string) bool {
-		info, err := os.Stat(path)
+		stat := os.Stat
+		if fixtureAgentDir != "" {
+			dir, err := os.Lstat(fixtureAgentDir)
+			if err != nil || !dir.IsDir() || !filepath.IsAbs(path) || filepath.Dir(path) != fixtureAgentDir {
+				return false
+			}
+			stat = os.Lstat
+		}
+		info, err := stat(path)
 		return err == nil && info.Mode().IsRegular() && (operatingSystem == "windows" || info.Mode().Perm()&0111 != 0)
 	}
 	if filepath.IsAbs(name) {
@@ -190,6 +204,13 @@ func (driver nativeAgentDriver) discoverWithCLIOnly(ctx context.Context, cliOnly
 	versionArgs := []string{"--version"}
 	if meta := driver.manifest; meta != nil {
 		versionArgs = meta.VersionArgs
+		// The notification fixture launches a sibling script with a pinned Node interpreter.
+		if fixtureAgentDir != "" && filepath.IsAbs(meta.Command) && meta.Command == os.Getenv("ARC_FIXTURE_BINARY") &&
+			len(meta.Args) == 1 && filepath.Dir(meta.Args[0]) == filepath.Dir(fixtureAgentDir) && len(versionArgs) == 0 {
+			binaries = append(binaries, meta.Command)
+		}
+	}
+	if meta := driver.manifest; meta != nil && fixtureAgentDir == "" {
 		home, _ := os.UserHomeDir()
 		for _, path := range meta.SearchDirs {
 			if relative, ok := strings.CutPrefix(path, "~/"); ok {
@@ -203,6 +224,9 @@ func (driver nativeAgentDriver) discoverWithCLIOnly(ctx context.Context, cliOnly
 	}
 	for _, name := range commands {
 		binaries = append(binaries, discoverAgentExecutables(name, paths)...)
+	}
+	if fixtureAgentDir != "" && len(binaries) > 1 {
+		binaries = binaries[:1]
 	}
 	for _, binary := range binaries {
 		if binary == "" || checked[binary] {
@@ -310,7 +334,7 @@ func (driver nativeAgentDriver) discoverWithCLIOnly(ctx context.Context, cliOnly
 			first = result
 		}
 	}
-	if driver.id == "antigravity" && !forced && !cliOnly {
+	if driver.id == "antigravity" && !forced && !cliOnly && fixtureAgentDir == "" {
 		if binary := antigravityAgentAPIBinary(); binary != "" {
 			return nativeAgentDiscovery{binary: binary}
 		}

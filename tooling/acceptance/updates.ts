@@ -11,7 +11,7 @@ import { mkdir, mkdtemp, readFile, writeFile, open, realpath } from 'node:fs/pro
 import path from 'node:path';
 import { build as buildClient } from 'vite-plus';
 import { developmentConfig, developmentEnvironment } from '../dev-identity.ts';
-import { coreRequest, processAlive, readCore, stopCore, stopDevelopmentFrontDoor } from '../dev-core.ts';
+import { coreRequest, processAlive, readCore, stopCore, finishDevelopmentSession } from '../dev-core.ts';
 import { rehearsalSigning, verifier } from '../release-signing.ts';
 
 type TaskHost = { hostProtocol: number; hostPid: number; hostStart: string; agentPid: number; ackedOffset: number };
@@ -264,9 +264,8 @@ async function task() {
     },
   };
 }
-async function stopFixtureTask() {
-  if (!fixtureHost) return;
-  const owned = [];
+function fixtureCleanupSteps() {
+  if (!fixtureHost) return [];
   const processes: [number, (command: string) => boolean][] = [
     [fixtureHost.agentPid, (command: string) => command.endsWith(' ' + agentScript)],
     [
@@ -275,28 +274,27 @@ async function stopFixtureTask() {
         command.startsWith(path.join(stateDir, 'task-host') + path.sep) && command.endsWith(' task-host'),
     ],
   ];
-  for (const [pid, matches] of processes) {
-    if (!processAlive(pid)) continue;
+  return processes.map(([pid, matches]) => async () => {
+    if (!processAlive(pid)) return;
     let executable;
     try {
       executable = (await execute('/bin/ps', ['-p', String(pid), '-o', 'command='])).stdout.trim();
     } catch (error) {
-      if (!processAlive(pid)) continue;
+      if (!processAlive(pid)) return;
       throw error;
     }
     if (!matches(executable)) throw new Error('A fixture task PID no longer belongs to the disposable process.');
     try {
       process.kill(pid, 'SIGTERM');
-      owned.push(pid);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
     }
-  }
-  const deadline = Date.now() + 10000;
-  while (owned.some(processAlive)) {
-    if (Date.now() >= deadline) throw new Error('A disposable task process did not exit.');
-    await sleep(100);
-  }
+    const deadline = Date.now() + 10000;
+    while (processAlive(pid)) {
+      if (Date.now() >= deadline) throw new Error('A disposable task process did not exit.');
+      await sleep(100);
+    }
+  });
 }
 async function until<T>(
   read: () => Promise<T>,
@@ -542,20 +540,17 @@ try {
       await until(task, (value) => ['completed', 'failed', 'cancelled'].includes(value.status), 5000);
     } catch {}
   }
-  if (child) {
-    try {
-      await quit();
-    } catch {}
-    if (child.exitCode === null && child.signalCode === null) {
-      const runningChild = child;
-      const stopped = new Promise((resolve) => runningChild.once('exit', resolve));
-      child.kill('SIGTERM');
-      await stopped;
-    }
-  }
   try {
-    await stopFixtureTask();
-    await stopDevelopmentFrontDoor(stateDir);
+    await finishDevelopmentSession(stateDir, [
+      quit,
+      async () => {
+        const runningChild = child;
+        if (!runningChild?.pid || runningChild.exitCode !== null || runningChild.signalCode !== null) return;
+        runningChild.kill('SIGTERM');
+        await until(async () => runningChild.exitCode !== null || runningChild.signalCode !== null, Boolean, 10000);
+      },
+      ...fixtureCleanupSteps(),
+    ]);
   } catch (error) {
     report.ok = false;
     report.cleanupError = String(error);
@@ -564,5 +559,13 @@ try {
   server.closeAllConnections();
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await writeFile(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
-  console.log(JSON.stringify({ ok: report.ok, directory: out, cases: report.cases, error: report.error }));
+  console.log(
+    JSON.stringify({
+      ok: report.ok,
+      directory: out,
+      cases: report.cases,
+      error: report.error,
+      cleanupError: report.cleanupError,
+    }),
+  );
 }

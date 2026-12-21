@@ -108,6 +108,32 @@ export async function stopCore(endpoint: CoreEndpoint, owner: { id: string } | u
   }
 }
 
+export async function finishDevelopmentSession(state: string, steps: Array<() => Promise<void>>) {
+  const errors: string[] = [];
+  for (const step of [...steps, () => stopDevelopmentFrontDoor(state)]) {
+    try {
+      await step();
+    } catch (error) {
+      errors.push(String(error));
+    }
+  }
+  if (errors.length) throw new Error(errors.join('\n'));
+}
+
+async function requireClosed(endpoint: string, component: string) {
+  await new Promise<void>((resolve, reject) => {
+    const socket = createConnection(endpoint, () => {
+      socket.destroy();
+      reject(new Error(`${component} is still listening in the development state.`));
+    });
+    socket.setTimeout(3000, () => socket.destroy(new Error(`${component} shutdown check timed out.`)));
+    socket.once('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT' || error.code === 'ECONNREFUSED') resolve();
+      else reject(error);
+    });
+  });
+}
+
 export async function stopDevelopmentFrontDoor(stateDirectory: string) {
   const canonical = await realpath(stateDirectory).catch((error) => {
     if (error.code === 'ENOENT') return null;
@@ -121,21 +147,23 @@ export async function stopDevelopmentFrontDoor(stateDirectory: string) {
     throw new Error('Front-door shutdown requires an isolated development or fixture state.');
   }
   const state = process.platform === 'win32' ? stateDirectory : canonical;
+  const digest = createHash('sha256').update(state).digest('hex').slice(0, 24);
+  const ipc = (name: string) =>
+    process.platform === 'win32'
+      ? String.raw`\\.\pipe\arc-${digest}-${name}`
+      : `/tmp/arc-ipc-${process.geteuid!()}-${digest}/${name}.sock`;
+  if (await readCore(state)) throw new Error('Development Core is still running. Its front door was preserved.');
+  await requireClosed(ipc('core'), 'Core');
+  const endpoint = ipc('front-door');
   let owner;
   try {
     owner = JSON.parse(await readFile(path.join(state, 'app/front-door.json'), 'utf8'));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
-    throw error;
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
-  if (!processAlive(owner.pid)) return;
+  if (!owner || !processAlive(owner.pid)) return requireClosed(endpoint, 'Front door');
   if (typeof owner.token !== 'string' || owner.token.length < 32)
     throw new Error('Invalid development front-door metadata.');
-  const digest = createHash('sha256').update(state).digest('hex').slice(0, 24);
-  const endpoint =
-    process.platform === 'win32'
-      ? String.raw`\\.\pipe\arc-${digest}-front-door`
-      : `/tmp/arc-ipc-${process.geteuid!()}-${digest}/front-door.sock`;
   const payload = Buffer.from(JSON.stringify({ Stop: { token: owner.token } }));
   const frame = Buffer.alloc(4 + payload.length);
   frame.writeUInt32BE(payload.length);
@@ -171,4 +199,5 @@ export async function stopDevelopmentFrontDoor(stateDirectory: string) {
     if (Date.now() >= deadline) throw new Error('Development front door did not exit.');
     await delay(100);
   }
+  await requireClosed(endpoint, 'Front door');
 }
