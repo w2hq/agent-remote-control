@@ -820,6 +820,15 @@ func nativeAgentPrompt(ctx context.Context, r operationRequest, process *nativeA
 	if err := handleNotificationObservation(ctx, r.service, taskID, turn, observation); err != nil {
 		recordLog("WARN", "Agent notification: "+err.Error(), nil)
 	}
+	if process.driver.id == "claude" {
+		allowLaunch := false
+		if args["purpose"] != "self-test" {
+			if settings, err := notificationSettings(); err == nil && settings["autoOpenCodex"] == true {
+				allowLaunch = true
+			}
+		}
+		syncClaudeDesktopSession(ctx, text(task, "sessionId"), allowLaunch)
+	}
 	receipt := object{"taskId": taskID, "turnId": turn, "sessionId": task["sessionId"], "status": task["status"], "dispatch": dispatch,
 		"promptSubmitted": true, "submitted": true}
 	if task["error"] != nil {

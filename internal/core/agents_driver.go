@@ -195,6 +195,12 @@ func (driver nativeAgentDriver) discoverWithCLIOnly(ctx context.Context, cliOnly
 			if cliOnly {
 				commands = append(commands, driver.commands...)
 			}
+		} else if !cliOnly && fixtureAgentDir == "" && !useFixtureAgentTransport {
+			if _, ok := liveAntigravityDesktopDaemon(); ok {
+				if binary := antigravityAgentAPIBinary(); binary != "" {
+					return nativeAgentDiscovery{binary: binary}
+				}
+			}
 		}
 	}
 	var first nativeAgentDiscovery
