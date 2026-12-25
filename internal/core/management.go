@@ -71,6 +71,9 @@ func managementResolve(name string, args object) (route, method string, body obj
 			route = strings.ReplaceAll(route, placeholder, substitution)
 		}
 	}
+	if strings.HasPrefix(route, "src-conversations/") {
+		return route, method, args, nil
+	}
 	body = obj(args["body"])
 	if body == nil {
 		body = object{}

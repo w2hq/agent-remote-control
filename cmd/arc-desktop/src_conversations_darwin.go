@@ -218,6 +218,15 @@ func (s *sourceState) clear(ctx context.Context, account, store string) (any, er
 		return nil, errors.New("SRC_CONTAINER_BUSY: Wait for the in-flight import to finish before clearing its data store")
 	}
 	var removal *sourceRemoval
+	closedView := false
+	startRemoval := func() error {
+		next, err := removeSourceStore(store)
+		if err == nil {
+			removal = next
+			s.clearing[store] = next
+		}
+		return err
+	}
 	err := sourceMain(ctx, func() error {
 		if pending := s.clearing[store]; pending != nil {
 			select {
@@ -241,26 +250,38 @@ func (s *sourceState) clear(ctx context.Context, account, store string) (any, er
 			}
 			container.view.close()
 			container.host.Destroy()
+			closedView = true
 		}
-		var err error
-		removal, err = removeSourceStore(store)
-		if err == nil {
-			s.clearing[store] = removal
-		}
-		return err
+		return startRemoval()
 	})
 	if err != nil {
 		return nil, err
 	}
-	select {
-	case <-removal.done:
-		if removal.err != nil {
+	// WebKit may retain the closed view until a later main-loop turn. Keep the
+	// store blocked and retry only after a completed removal reported failure.
+	deadline := time.After(30 * time.Second)
+	for delay := 50 * time.Millisecond; ; delay *= 2 {
+		select {
+		case <-removal.done:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-deadline:
+			return nil, errors.New("SRC_STORE_CLEAR_TIMEOUT: Native website data removal is unconfirmed; retry clear before importing")
+		}
+		if removal.err == nil {
+			break
+		}
+		if !closedView || delay > time.Second {
 			return nil, removal.err
 		}
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-time.After(30 * time.Second):
-		return nil, errors.New("SRC_STORE_CLEAR_TIMEOUT: Native website data removal is unconfirmed; retry clear before importing")
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(delay):
+		}
+		if err := sourceMain(ctx, startRemoval); err != nil {
+			return nil, err
+		}
 	}
 	if err := sourceMain(ctx, func() error { delete(s.clearing, store); return nil }); err != nil {
 		return nil, err
