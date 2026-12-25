@@ -17,11 +17,34 @@ import (
 )
 
 type antigravityDaemonRecord struct {
-	httpPort  uint16
-	httpsPort uint16
-	csrf      string
-	modTime   time.Time
-	path      string
+	pid         int
+	desktopRank int
+	httpPort    uint16
+	httpsPort   uint16
+	csrf        string
+	modTime     time.Time
+	path        string
+}
+
+func antigravityDaemonDesktopRank(pid int, root string) int {
+	if root != ".gemini/antigravity/daemon" {
+		return 0
+	}
+	cmd := strings.ToLower(platform.ProcessCommand(pid))
+	if cmd == "" {
+		return 2
+	}
+	isHeadlessHub := strings.Contains(cmd, "--hub")
+	if strings.Contains(cmd, "language_server") && !isHeadlessHub {
+		if strings.Contains(cmd, "antigravity.app/") || strings.Contains(cmd, `\antigravity\`) || strings.Contains(cmd, "/antigravity/") {
+			return 4
+		}
+		return 3
+	}
+	if !isHeadlessHub {
+		return 2
+	}
+	return 1
 }
 
 func antigravityDaemonRecords(home string) []antigravityDaemonRecord {
@@ -46,6 +69,8 @@ func antigravityDaemonRecords(home string) []antigravityDaemonRecord {
 			httpPort := uintOr(field(daemon, "httpPort"), 0)
 			httpsPort := uintOr(field(daemon, "httpsPort"), 0)
 			var record antigravityDaemonRecord
+			record.pid = int(pid)
+			record.desktopRank = antigravityDaemonDesktopRank(int(pid), root)
 			if httpPort > 0 && httpPort <= 65535 {
 				record.httpPort = uint16(httpPort)
 			}
@@ -63,12 +88,31 @@ func antigravityDaemonRecords(home string) []antigravityDaemonRecord {
 		}
 	}
 	slices.SortFunc(records, func(a, b antigravityDaemonRecord) int {
+		if c := cmp.Compare(b.desktopRank, a.desktopRank); c != 0 {
+			return c
+		}
 		if c := b.modTime.Compare(a.modTime); c != 0 {
 			return c
 		}
 		return cmp.Compare(a.path, b.path)
 	})
 	return records
+}
+
+func liveAntigravityDesktopDaemon() (antigravityDaemonRecord, bool) {
+	if fixtureAgentDir != "" || useFixtureAgentTransport || fixtureUsesDesktop != nil {
+		return antigravityDaemonRecord{}, false
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return antigravityDaemonRecord{}, false
+	}
+	for _, record := range antigravityDaemonRecords(home) {
+		if record.desktopRank >= 3 {
+			return record, true
+		}
+	}
+	return antigravityDaemonRecord{}, false
 }
 
 type antigravityQuotaEndpoint struct {

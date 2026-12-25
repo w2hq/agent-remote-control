@@ -594,6 +594,11 @@ func readNativeAgentActivity(ctx context.Context, s *service) (object, error) {
 		row["nativeSessionId"], row["agentAccountId"], row["origin"] = task["sessionId"], task["agentAccountId"], task["origin"]
 		if agent == "claude" {
 			ownedClaude[text(task, "sessionId")] = true
+			if ctx.Value(&peerControlKey) == nil {
+				if navigation := nativeAgentNavigation("claude", nonemptyTaskText(text(task, "sessionId"), taskID)); navigation != nil {
+					row["open"] = navigation
+				}
+			}
 		}
 		byAgent[agent] = append(byAgent[agent], row)
 	}
@@ -608,7 +613,13 @@ func readNativeAgentActivity(ctx context.Context, s *service) (object, error) {
 		}
 		for _, row := range s.agents.claudeActivity.sample(ctx, nowAt) {
 			if !ownedClaude[text(row, "id")] {
-				byAgent["claude"] = append(byAgent["claude"], clone(row))
+				item := clone(row)
+				if item["open"] == nil {
+					if navigation := nativeAgentNavigation("claude", text(item, "id")); navigation != nil {
+						item["open"] = navigation
+					}
+				}
+				byAgent["claude"] = append(byAgent["claude"], item)
 			}
 		}
 	}
