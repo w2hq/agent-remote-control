@@ -96,6 +96,13 @@ func resolveReviewScope(ctx context.Context, s *service, args object) (reviewSco
 			}
 			path = target
 		}
+		if root == nil && args["root"] == nil && len(projects) == 0 && text(args, "lane") == "" {
+			info, err := os.Stat(target)
+			if err != nil || !info.IsDir() {
+				return reviewScope{}, reviewRangeError("PROJECT_NOT_FOUND", "Use a registered project ID and root, or an existing directory under a registered root.")
+			}
+			project, root, path = object{"id": target}, object{"path": target}, target
+		}
 		if root == nil || args["root"] != nil {
 			return reviewScope{}, reviewRangeError("PROJECT_NOT_FOUND", "Use a registered project ID and root, or an absolute directory path under a registered root.")
 		}

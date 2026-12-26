@@ -60,7 +60,7 @@ func cachedNativeProjects(ctx context.Context, s *service) ([]any, error) {
 	cache := value.(*projectCatalogCache)
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
-	if time.Since(cache.readAt) >= 30*time.Second {
+	if time.Since(cache.readAt) >= 30*time.Second || len(cache.rows) == 0 {
 		at := time.Now()
 		rows, err := listNativeProjects(ctx, projectClient(s))
 		if err != nil {

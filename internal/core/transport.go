@@ -346,7 +346,7 @@ func stdioProxy(ctx context.Context, input io.Reader, output io.Writer) error {
 	if !exists {
 		return errors.New("missing ingress id")
 	}
-	return stdioConnection(ctx, port, token, ingress, input, output)
+	return stdioConnection(ctx, port, token, ingress, input, output, nil)
 }
 
 type synchronizedOutput struct {
@@ -447,7 +447,26 @@ func parallelJSONLines(parent context.Context, input io.Reader, output io.Writer
 	return readErr
 }
 
-func stdioConnection(ctx context.Context, port uint64, token, ingress string, input io.Reader, output io.Writer) error {
+func shouldRediscoverLocal(err error) bool {
+	if err == nil || errors.Is(err, outputClosed) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	var netErr *net.OpError
+	if errors.As(err, &netErr) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "connection refused") ||
+		strings.Contains(msg, "unauthorized") ||
+		strings.Contains(msg, "eof") ||
+		strings.Contains(msg, "broken pipe") ||
+		strings.Contains(msg, "connection reset")
+}
+
+func stdioConnection(ctx context.Context, port uint64, token, ingress string, input io.Reader, output io.Writer, refresh func(context.Context) (uint64, string, error)) error {
+	var endpointMu sync.RWMutex
+	var refreshMu sync.Mutex
+	curPort, curToken := port, token
 	return parallelJSONLines(ctx, input, output, 16<<20, true, func(ctx context.Context, writer io.Writer, request object) (any, error) {
 		timeout := 120 * time.Second
 		if isMCPWait(request) {
@@ -460,7 +479,28 @@ func stdioConnection(ctx context.Context, port uint64, token, ingress string, in
 		}
 		wait, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
-		result, err := sendLocalWithSSE(wait, port, token, "mcp/"+url.PathEscape(ingress), http.MethodPost, request, writer)
+		endpointMu.RLock()
+		p, tok := curPort, curToken
+		endpointMu.RUnlock()
+		result, err := sendLocalWithSSE(wait, p, tok, "mcp/"+url.PathEscape(ingress), http.MethodPost, request, writer)
+		if refresh != nil && ctx.Err() == nil && shouldRediscoverLocal(err) {
+			refreshMu.Lock()
+			endpointMu.RLock()
+			nextPort, nextTok := curPort, curToken
+			endpointMu.RUnlock()
+			if nextPort == p && nextTok == tok {
+				if discoveredPort, discoveredTok, refreshErr := refresh(wait); refreshErr == nil && discoveredPort > 0 && discoveredPort <= 65535 {
+					nextPort, nextTok = discoveredPort, discoveredTok
+					endpointMu.Lock()
+					curPort, curToken = nextPort, nextTok
+					endpointMu.Unlock()
+				}
+			}
+			refreshMu.Unlock()
+			if nextPort != p || nextTok != tok {
+				result, err = sendLocalWithSSE(wait, nextPort, nextTok, "mcp/"+url.PathEscape(ingress), http.MethodPost, request, writer)
+			}
+		}
 		if errors.Is(err, outputClosed) {
 			return nil, err
 		}

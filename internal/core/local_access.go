@@ -320,7 +320,17 @@ func localMCP(ctx context.Context, ingress string, input io.Reader, output io.Wr
 	if port == 0 || port > 65535 {
 		return errors.New("Invalid Core port")
 	}
-	return stdioConnection(ctx, port, text(meta, "token"), ingress, input, output)
+	return stdioConnection(ctx, port, text(meta, "token"), ingress, input, output, func(refreshCtx context.Context) (uint64, string, error) {
+		fresh, _, err := discoverLocal(refreshCtx)
+		if err != nil {
+			return 0, "", err
+		}
+		nextPort := uintOr(fresh["port"], 0)
+		if nextPort == 0 || nextPort > 65535 {
+			return 0, "", errors.New("Invalid Core port")
+		}
+		return nextPort, text(fresh, "token"), nil
+	})
 }
 
 func init() {
