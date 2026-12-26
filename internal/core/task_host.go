@@ -663,7 +663,9 @@ func runTaskHost(ctx context.Context, stdin io.Reader, stdout io.Writer) error {
 		args = append(args, arg)
 	}
 	child := exec.Command(text(spec, "program"), args...)
-	platform.ConfigureCommand(child)
+	if err := platform.ConfigureAgentCommand(child); err != nil {
+		return err
+	}
 	platform.OwnChild(child)
 	child.Dir = text(spec, "cwd")
 	child.Env = []string{}

@@ -1582,7 +1582,9 @@ func (p *nativeAgentProcess) launch(ctx context.Context, command *exec.Cmd, gate
 		recordLog("WARN", "Detached task host unavailable; using Core-owned Agent transport: "+err.Error(), nil)
 	}
 	command.Stderr = nil
-	platform.ConfigureCommand(command)
+	if err := platform.ConfigureAgentCommand(command); err != nil {
+		return err
+	}
 	platform.OwnChild(command)
 	input, err := command.StdinPipe()
 	if err != nil {

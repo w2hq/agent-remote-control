@@ -474,10 +474,7 @@ func nativeAgentLaunchCommand(ctx context.Context, spec nativeAgentDriver, task 
 		args = []string{entry}
 		extraEnvironment = append(extraEnvironment, "CLAUDE_CODE_EXECUTABLE="+hardware.binary)
 	}
-	command, err := nativeAgentCommand(binary, args)
-	if err != nil {
-		return nil, err
-	}
+	command := exec.Command(binary, args...)
 	command.Dir = text(task, "cwd")
 	paths := append(nativeAgentSearchPaths(), filepath.Dir(binary))
 	environment := append(command.Environ(), "PATH="+strings.Join(paths, string(os.PathListSeparator)))
@@ -510,20 +507,4 @@ func resolveNativeAgentCWD(ctx context.Context, s *service, args object) (string
 		return "", errors.New("INVALID_CWD")
 	}
 	return canonical, nil
-}
-
-func nativeAgentCommand(binary string, args []string) (*exec.Cmd, error) {
-	ext := strings.ToLower(filepath.Ext(binary))
-	if operatingSystem != "windows" || ext != ".cmd" && ext != ".bat" {
-		return exec.Command(binary, args...), nil
-	}
-	words := make([]string, 0, len(args)+1)
-	for _, value := range append([]string{binary}, args...) {
-		if strings.ContainsAny(value, "\"%!\r\n&|<>^") {
-			return nil, errors.New("UNSAFE_WINDOWS_LAUNCH_ARGUMENT")
-		}
-		words = append(words, "\""+value+"\"")
-	}
-	return exec.Command(nonemptyTaskText(os.Getenv("ComSpec"), "cmd.exe"), "/d", "/s", "/c",
-		"\""+strings.Join(words, " ")+"\""), nil
 }
