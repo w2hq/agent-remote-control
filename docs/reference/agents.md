@@ -218,5 +218,7 @@ sessions, including subagents, as read-only `source: transcript` rows. An active
 ARC task takes precedence for the same native session. A pending native step
 reports `phase: interaction` without an ARC response action. The session must
 have a live native summary and a summary or transcript update within 30 minutes.
-An idle session without waiting steps disappears even if its log contains
-unfinished steps. Paired controllers still see only their own dispatched tasks.
+On older indexes without `has_waiting_steps`, only the explicit run status can
+indicate waiting. An idle session without waiting steps disappears even if its
+log contains unfinished steps. Paired controllers still see only their own
+dispatched tasks.

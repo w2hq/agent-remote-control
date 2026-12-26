@@ -93,12 +93,25 @@ func antigravityRuns(ctx context.Context, root string, at time.Time) []antigravi
 		return nil
 	}
 	defer db.Close()
+	// Older Desktop indexes track the run status but have no waiting-step flag.
+	// Check each root separately: Desktop and CLI can have different schemas.
+	var hasWaiting bool
+	err = db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM pragma_table_info('conversation_summaries') WHERE name = 'has_waiting_steps'
+	)`).Scan(&hasWaiting)
+	if err != nil {
+		return nil
+	}
+	waiting := "0"
+	if hasWaiting {
+		waiting = "coalesce(has_waiting_steps, 0)"
+	}
 	// Keep recent terminal rows too: Desktop and CLI may index the same ID.
 	rows, err := db.QueryContext(ctx, `SELECT conversation_id, status, coalesce(last_modified_time, ''),
 		coalesce(parent_conversation_id, ''), substr(coalesce(title, ''), 1, 120),
 		coalesce(last_user_input_time, ''), coalesce(last_user_input_step_index, -1),
-		coalesce(has_waiting_steps, 0), coalesce(killed, 0) FROM conversation_summaries
-		WHERE status NOT IN ('CASCADE_RUN_STATUS_IDLE', '') OR has_waiting_steps = 1
+		`+waiting+`, coalesce(killed, 0) FROM conversation_summaries
+		WHERE status NOT IN ('CASCADE_RUN_STATUS_IDLE', '') OR `+waiting+` = 1
 		OR julianday(last_modified_time) >= julianday(?)`, at.Add(-antigravityRunSilence).UTC().Format(time.RFC3339))
 	if err != nil {
 		return nil
