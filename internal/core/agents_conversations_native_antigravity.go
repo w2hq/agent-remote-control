@@ -389,6 +389,15 @@ func nativeAntigravityTimeline(ctx context.Context, session string) (object, err
 	return result, nil
 }
 
+func openAntigravitySummaries(path, options string) (*sql.DB, error) {
+	location := filepath.ToSlash(path)
+	if !strings.HasPrefix(location, "/") {
+		location = "/" + location
+	}
+	uri := url.URL{Scheme: "file", Path: location, RawQuery: "mode=ro&" + options}
+	return sql.Open("sqlite", uri.String())
+}
+
 func antigravityConversationSummaries(ctx context.Context, path string) map[string]object {
 	before, err := readStamp(path)
 	if err != nil || before == nil {
@@ -422,12 +431,7 @@ func antigravityConversationSummaries(ctx context.Context, path string) map[stri
 	if !unchanged() {
 		return nil
 	}
-	location := filepath.ToSlash(source)
-	if !strings.HasPrefix(location, "/") {
-		location = "/" + location
-	}
-	uri := url.URL{Scheme: "file", Path: location, RawQuery: "mode=ro&" + immutable}
-	db, err := sql.Open("sqlite", uri.String())
+	db, err := openAntigravitySummaries(source, immutable)
 	if err != nil {
 		return nil
 	}

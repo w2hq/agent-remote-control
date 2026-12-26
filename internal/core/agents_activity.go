@@ -572,7 +572,6 @@ func readNativeAgentActivity(ctx context.Context, s *service) (object, error) {
 	}
 	finishPhase("codexMetadata")
 	byAgent := map[string][]object{}
-	ownedClaude := map[string]bool{}
 	for _, process := range s.agents.processes() {
 		task := process.snapshot()
 		agent, taskID := text(task, "agent"), text(task, "taskId")
@@ -592,27 +591,19 @@ func readNativeAgentActivity(ctx context.Context, s *service) (object, error) {
 		info := object{"id": taskID, "taskId": taskID, "agent": agent, "title": task["title"], "project": task["cwd"], "startedAt": task["createdAt"]}
 		row := timeline.session(taskID, info, "arc-task", nil)
 		row["nativeSessionId"], row["agentAccountId"], row["origin"] = task["sessionId"], task["agentAccountId"], task["origin"]
-		if agent == "claude" {
-			ownedClaude[text(task, "sessionId")] = true
-		}
 		byAgent[agent] = append(byAgent[agent], row)
 	}
 	finishPhase("agentProcesses")
-	if ctx.Value(&peerControlKey) == nil && !slices.Contains(disabled, any("claude")) {
-		if states, err := listNativeAgentStates("claude", true); err == nil {
-			for _, task := range states {
-				if task["archived"] == true {
-					ownedClaude[text(task, "sessionId")] = true
-				}
-			}
+	if ctx.Value(&peerControlKey) == nil {
+		if !slices.Contains(disabled, any("claude")) {
+			mergeTranscriptActivity(byAgent, "claude", s.agents.claudeActivity.sample(ctx, nowAt))
 		}
-		for _, row := range s.agents.claudeActivity.sample(ctx, nowAt) {
-			if !ownedClaude[text(row, "id")] {
-				byAgent["claude"] = append(byAgent["claude"], clone(row))
-			}
+		finishPhase("claudeSessions")
+		if !slices.Contains(disabled, any("antigravity")) {
+			mergeTranscriptActivity(byAgent, "antigravity", s.agents.antigravityActivity.sample(ctx, nowAt))
 		}
+		finishPhase("antigravitySessions")
 	}
-	finishPhase("claudeSessions")
 	for agent, sessions := range byAgent {
 		ids = append(ids, agent)
 		slices.SortFunc(sessions, func(a, b object) int { return cmp.Compare(text(a, "id"), text(b, "id")) })
@@ -620,6 +611,32 @@ func readNativeAgentActivity(ctx context.Context, s *service) (object, error) {
 	}
 	slices.Sort(ids)
 	return object{"agents": agents, "activeAgents": ids, "observedAt": now(), "scope": "selected-local-transcripts-and-connector-live-sessions"}, nil
+}
+
+// A live task owns its native session. An archived task must stay hidden
+// even when the native index still lists that session as active.
+func mergeTranscriptActivity(byAgent map[string][]object, agent string, native []object) {
+	if len(native) == 0 {
+		return
+	}
+	owned := map[string]bool{}
+	for _, row := range byAgent[agent] {
+		owned[text(row, "nativeSessionId")] = true
+	}
+	states, err := listNativeAgentStates(agent, true)
+	if err != nil {
+		return
+	}
+	for _, task := range states {
+		if task["archived"] == true {
+			owned[text(task, "sessionId")] = true
+		}
+	}
+	for _, row := range native {
+		if !owned[text(row, "id")] {
+			byAgent[agent] = append(byAgent[agent], clone(row))
+		}
+	}
 }
 
 func taskActivity(ctx context.Context, s *service, peer string) (object, error) {

@@ -212,3 +212,11 @@ no summary, the first `USER_INPUT` supplies title and preview after ARC removes
 outer `USER_REQUEST` tags. `agents.conversations.timeline`
 reads user inputs, planner replies, thinking and tool calls without resuming the
 conversation. Native files remain owned by Antigravity.
+
+Local `agents.activity` and `task_activity` include running and waiting Antigravity
+sessions, including subagents, as read-only `source: transcript` rows. An active
+ARC task takes precedence for the same native session. A pending native step
+reports `phase: interaction` without an ARC response action. The session must
+have a live native summary and a summary or transcript update within 30 minutes.
+An idle session without waiting steps disappears even if its log contains
+unfinished steps. Paired controllers still see only their own dispatched tasks.

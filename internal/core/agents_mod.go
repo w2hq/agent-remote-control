@@ -16,13 +16,14 @@ import (
 
 type nativeAgentHost struct {
 	sync.Mutex
-	running        map[string]*nativeAgentProcess
-	claudeActivity claudeActivityMonitor
-	launches       launches
-	adapterMu      sync.Mutex
-	adapterCancel  context.CancelFunc
-	adapterDone    chan struct{}
-	adapterFailure string
+	running             map[string]*nativeAgentProcess
+	claudeActivity      claudeActivityMonitor
+	antigravityActivity antigravityActivityMonitor
+	launches            launches
+	adapterMu           sync.Mutex
+	adapterCancel       context.CancelFunc
+	adapterDone         chan struct{}
+	adapterFailure      string
 }
 
 func (host *nativeAgentHost) process(task string) *nativeAgentProcess {
