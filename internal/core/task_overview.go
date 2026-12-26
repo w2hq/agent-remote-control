@@ -200,10 +200,20 @@ func listCodexTasks(ctx context.Context, request operationRequest) (any, error) 
 	if rows == nil {
 		return nil, errors.New("NATIVE_TASKS_MISSING")
 	}
-	if ctx.Value(&peerControlKey) != nil {
-		rows = slices.DeleteFunc(slices.Clone(rows), func(row any) bool { return !peerCanReadTask(ctx, "codex", text(row, "id")) })
-	}
-	recordRuntimeWork(ctx, runtimeWorkCost{Owner: "task-list", Reason: "poll", ScanSet: len(rows), Rows: len(rows)})
+	scanned := len(rows)
+	peer := ctx.Value(&peerControlKey) != nil
+	seen := make(map[string]bool, scanned)
+	rows = slices.DeleteFunc(slices.Clone(rows), func(row any) bool {
+		id := text(row, "id")
+		if seen[id] || (peer && !peerCanReadTask(ctx, "codex", id)) {
+			return true
+		}
+		if id != "" {
+			seen[id] = true
+		}
+		return false
+	})
+	recordRuntimeWork(ctx, runtimeWorkCost{Owner: "task-list", Reason: "poll", ScanSet: scanned, Rows: len(rows)})
 	tasks := make([]object, len(rows))
 	if !enrich {
 		for index, row := range rows {
