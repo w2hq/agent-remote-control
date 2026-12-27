@@ -24,8 +24,8 @@ func tuneServerGC(gcPercent int, limitBytes int64) {
 
 const operatingSystem = runtime.GOOS
 
-const topLevelHelp = "arc start | stop | status | daemon | systemd install | stdio | cli <command>\nConfigure MCP with cli ingress add --stdin; see cli help. daemon runs in the foreground; start detaches."
-const topLevelUsage = "Usage: arc [start | stop | status | daemon | systemd install | stdio | serve | cli <command> | --version]"
+const topLevelHelp = "arc start | stop | status | guard --help | daemon | systemd install | stdio | cli <command>\nConfigure MCP with cli ingress add --stdin; see cli help. daemon runs in the foreground; start detaches."
+const topLevelUsage = "Usage: arc [start | stop | status | guard | daemon | systemd install | stdio | serve | cli <command> | --version]"
 
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	signal.Ignore(syscall.SIGPIPE)
@@ -52,6 +52,9 @@ func exitResult(stderr io.Writer, err error) int {
 }
 
 func runCommand(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if len(args) > 0 && args[0] == "guard" {
+		return runGuard(ctx, args[1:], stdin, stdout)
+	}
 	if len(args) == 1 {
 		switch args[0] {
 		case "help", "--help", "-h":

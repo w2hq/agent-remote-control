@@ -4,6 +4,26 @@
 
 `cli status` reports `cliPath`, the absolute executable path of the target Core. Every control-source guide response also reports `cliPath`. Invoke that path with `cli <command>` when `arc` is absent from PATH; quote it when it contains spaces. Guide hash caching includes the path. The optional macOS `cli install-shim` command remains available for an owned `~/.local/bin/arc` symlink.
 
+## Local Codex incidents
+
+`arc guard` is optional. It returns plain JSON and works independently of the control-source connection.
+Configure trusted native Codex command hooks to invoke `arc guard hook` for `PreModelRequest`, `PostModelRequest`, `PreToolUse`, `PostToolUse`, `Stop` and `Interrupt`.
+Hook input arrives on stdin. ARC records identifiers, timing, model, status and tool names in private local state.
+It discards prompts, tool arguments and output. Ordinary hook records expire after 14 days. Incident windows are retained.
+
+A local detector submits one JSON object per affected response to `arc guard report` on stdin.
+Include `id`, RFC 3339 `at`, `responseId` or `session`, boolean `hold`, and `verdict` (`pending`, `confirmed`, `suspect`, `inconclusive` or `clear`).
+Use the request start time and include both identifiers when available. A response ID alone can match after the first tool has run.
+Optional fields are `phase` (`created`, `completed`, `json` or `callback`), numeric `created` and `completed` sampling values and RFC 3339 `previous` for the prior expected observation.
+A hold denies subsequent native `PreToolUse` events in the session, including its subagents. It cannot interrupt a running program, an existing PTY or calls that bypass the hook.
+
+Use `arc guard status`, `arc guard list` and `arc guard show ID` for coverage, affected turns and recent tool activity.
+From the authorized working directory, `arc guard review ID` submits a held incident for an Antigravity Neon review.
+`arc guard result ID` reads the original receipt and review. Check its state and answer before resuming work.
+`arc guard handoff ID` requests a fresh Astra task when Neon recommends local repair, only one session is affected and native terminal events are available.
+`arc guard recovery ID` reads its outcome. A pending desktop decision must be handled in ARC.
+Use `arc guard resolve ID` to lift this incident's holds. Manage any gateway quarantine separately.
+
 ## Executables
 
 On macOS, use the bundled Core executable for local administration:

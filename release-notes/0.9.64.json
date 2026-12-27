@@ -1,0 +1,27 @@
+[
+  {
+    "section": "features",
+    "en": "The optional `arc guard` commands link native Codex requests and tool activity to local incidents. You can hold new tool calls in an affected session, request an Antigravity Neon review and follow the receipt of a fresh Astra recovery task. Existing terminal processes can still run.",
+    "zh-CN": "新增可选的 `arc guard` 命令，按请求关联 Codex 原生会话、子代理和工具活动。发生异常时可限制受影响会话的新工具调用，请 Antigravity Neon 复核，并跟踪新 Astra 接力任务的回执。已启动的终端进程仍可能继续运行。"
+  },
+  {
+    "section": "features",
+    "en": "Local activity includes native Antigravity sessions, including indexes without waiting flags. The bundled Antigravity integration also supports the swarm-arc guard.",
+    "zh-CN": "本机活动现在能看到原生 Antigravity 会话，并兼容没有等待标记的索引。随附的 Antigravity 集成也支持 swarm-arc。"
+  },
+  {
+    "section": "improvements",
+    "en": "The MCP initialization instructions include a short instance fingerprint to help distinguish connections. Local MCP clients can rediscover the port after a change.",
+    "zh-CN": "MCP 初始化说明增加了用于区分连接的实例短标识。本机 MCP 端口变化后，客户端可以重新发现端口。"
+  },
+  {
+    "section": "fixes",
+    "en": "Fixed duplicate Codex threads in paged lists and project selection by absolute path when the project list is empty.",
+    "zh-CN": "修复 Codex 任务分页出现重复线程，以及项目列表为空时无法使用绝对路径选择项目的问题。"
+  },
+  {
+    "section": "fixes",
+    "en": "Fixed quoting for Windows batch launchers and source argument forwarding. On macOS, ARC retries WebKit data removal after the window closes.",
+    "zh-CN": "修复 Windows 批处理启动参数引号和来源参数转发问题。macOS 上关闭窗口后，ARC 会重试清理 WebKit 数据。"
+  }
+]
