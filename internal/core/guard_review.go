@@ -139,7 +139,51 @@ func guardResult(ctx context.Context, db *sql.DB, key string, handoff bool) (obj
 	if len(list) != 1 || text(list[0], field) == "" {
 		return nil, errors.New("no reserved request")
 	}
-	request := text(list[0], field)
+	return guardReadRequest(ctx, text(list[0], field), handoff)
+}
+
+// Retrieve only the selected turn's final text, even if the native activity
+// would span many JSON pages. Never authorize a handoff from a preview.
+func guardAnswer(ctx context.Context, row object) (string, error) {
+	if row["finalResponseTruncated"] != true {
+		return text(row, "finalResponse"), nil
+	}
+	next := obj(row["finalResponseNext"])
+	output := text(next["args"], "outputId")
+	if output == "" || text(next, "format") != "plain-text" {
+		return "", nil
+	}
+	var answer strings.Builder
+	var offset uint64
+	for {
+		page, err := guardControl(ctx, "control_output", object{"outputId": output, "offset": offset, "length": 65536})
+		if err != nil {
+			return "", err
+		}
+		pos, ok := uintValue(page["offset"])
+		if !ok || pos != offset || text(page, "outputId") != output {
+			return "", errors.New("unexpected final response page")
+		}
+		answer.WriteString(text(page, "text"))
+		if answer.Len() > 1024*1024 {
+			return "", errors.New("review too large; inspect the original task")
+		}
+		if page["nextOffset"] == nil {
+			break
+		}
+		n, ok := uintValue(page["nextOffset"])
+		if !ok || n <= offset {
+			return "", errors.New("invalid final response offset")
+		}
+		offset = n
+	}
+	if hash([]byte(answer.String())) != text(next, "sha256") {
+		return "", errors.New("incomplete final response")
+	}
+	return answer.String(), nil
+}
+
+func guardReadRequest(ctx context.Context, request string, handoff bool) (object, error) {
 	receipt, err := guardControl(ctx, "receipt", object{"action": "read", "requestId": request})
 	if err != nil {
 		return nil, err
@@ -150,7 +194,7 @@ func guardResult(ctx context.Context, db *sql.DB, key string, handoff bool) (obj
 	task, turn := text(receipt, "taskId"), text(receipt, "turnId")
 	result := object{"requestId": request, "state": text(receipt, "state"), "turnId": turn}
 	op := "agent_read"
-	args := object{"agent": "antigravity", "taskId": task}
+	args := object{"agent": "antigravity", "taskId": task, "view": "summary"}
 	if handoff {
 		op = "codex_read"
 		task = text(receipt, "threadId")
@@ -183,18 +227,22 @@ func guardResult(ctx context.Context, db *sql.DB, key string, handoff bool) (obj
 		result["sessionId"] = session
 	}
 	if result["state"] == "completed" {
-		answer := strings.TrimSpace(text(row, "finalResponse"))
+		full, err := guardAnswer(ctx, row)
+		if err != nil {
+			return nil, err
+		}
+		answer := strings.TrimSpace(full)
 		if answer == "" || text(row, "turnId") != turn {
 			result["state"] = "unconfirmed"
 			return result, nil
 		}
 		result["answer"] = answer
 		if handoff {
-			result["truncated"] = row["finalResponseTruncated"] == true
+			result["truncated"] = false
 			return result, nil
 		}
 		result["decision"] = "ESCALATE"
-		if row["finalResponseTruncated"] != true && row["outputTruncated"] != true && text(row, "turnId") == turn {
+		if row["outputTruncated"] != true {
 			first, _, _ := strings.Cut(answer, "\n")
 			if line := strings.TrimSpace(first); line == "KEEP" || line == "REPAIR" {
 				result["decision"] = line

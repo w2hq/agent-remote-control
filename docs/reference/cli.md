@@ -20,6 +20,7 @@ A hold denies subsequent native `PreToolUse` events in the session, including it
 Use `arc guard status`, `arc guard list` and `arc guard show ID` for coverage, affected turns and recent tool activity.
 From the authorized working directory, `arc guard review ID` submits a held incident for an Antigravity Neon review.
 `arc guard result ID` reads the original receipt and review. Check its state and answer before resuming work.
+For a separately requested Antigravity review, `arc guard inspect REQUEST_ID` reads the same result format using its local receipt.
 `arc guard handoff ID` requests a fresh Astra task when Neon recommends local repair, only one session is affected and native terminal events are available.
 `arc guard recovery ID` reads its outcome. A pending desktop decision must be handled in ARC.
 Use `arc guard resolve ID` to lift this incident's holds. Manage any gateway quarantine separately.

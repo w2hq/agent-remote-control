@@ -18,7 +18,7 @@ import (
 	"github.com/whzxc/agent-remote-control/internal/platform"
 )
 
-const guardUsage = "arc guard hook | report | status | list | show <incident> | resolve <incident> | review <incident> [--self-test] | result <incident> | handoff <incident> [--self-test] | recovery <incident>"
+const guardUsage = "arc guard hook | report | status | list | show <incident> | resolve <incident> | review <incident> [--self-test] | result <incident> | inspect <review-receipt> | handoff <incident> [--self-test] | recovery <incident>"
 
 var guardID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$`)
 var guardSession = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$`)
@@ -112,6 +112,8 @@ func runGuard(ctx context.Context, args []string, in io.Reader, out io.Writer) e
 			result, err = guardDispatch(ctx, db, id, args[0] == "handoff", len(args) == 3)
 		case (args[0] == "result" || args[0] == "recovery") && len(args) == 2:
 			result, err = guardResult(ctx, db, id, args[0] == "recovery")
+		case args[0] == "inspect" && len(args) == 2 && guardSession.MatchString(id):
+			result, err = guardReadRequest(ctx, id, false)
 		default:
 			return errors.New(guardUsage)
 		}

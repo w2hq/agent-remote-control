@@ -1,0 +1,7 @@
+[
+  {
+    "section": "fixes",
+    "en": "Model Guard now retrieves and verifies long review responses before deciding whether to hand work over. Use `arc guard inspect` to read an existing Antigravity review by its receipt.",
+    "zh-CN": "修复 Model Guard 在复核记录较长时读不到最终结论的问题。接力前会读取并核对完整回答，也可以通过 `arc guard inspect` 按回执查看已有的 Antigravity 复核。"
+  }
+]
