@@ -166,19 +166,21 @@ func guardHook(ctx context.Context, db *sql.DB, in io.Reader) (object, error) {
 		return nil, err
 	}
 	var h struct {
-		Session  string `json:"session_id"`
-		Thread   string `json:"thread_id"`
-		Turn     string `json:"turn_id"`
-		Event    string `json:"hook_event_name"`
-		Agent    string `json:"agent_id"`
-		Response string `json:"response_id"`
-		Request  string `json:"request_id"`
-		Attempt  int    `json:"attempt_number"`
-		Tool     string `json:"tool_name"`
-		ToolID   string `json:"tool_use_id"`
-		Status   string `json:"status"`
-		Kind     string `json:"kind"`
-		Model    string `json:"model"`
+		Session  string          `json:"session_id"`
+		Thread   string          `json:"thread_id"`
+		Turn     string          `json:"turn_id"`
+		Event    string          `json:"hook_event_name"`
+		Agent    string          `json:"agent_id"`
+		Response string          `json:"response_id"`
+		Request  string          `json:"request_id"`
+		Attempt  int             `json:"attempt_number"`
+		Tool     string          `json:"tool_name"`
+		Cwd      string          `json:"cwd"`
+		Input    json.RawMessage `json:"tool_input"`
+		ToolID   string          `json:"tool_use_id"`
+		Status   string          `json:"status"`
+		Kind     string          `json:"kind"`
+		Model    string          `json:"model"`
 	}
 	if canonjson.Unmarshal(data, &h) != nil || !guardSession.MatchString(h.Session) {
 		return nil, errors.New("invalid Codex hook input")
@@ -204,6 +206,20 @@ func guardHook(ctx context.Context, db *sql.DB, in io.Reader) (object, error) {
 	if !guardID.MatchString(h.Turn) {
 		h.Turn = ""
 	}
+	var ticket guardReadTicket
+	if h.Event == "PreToolUse" && h.Tool == "Bash" && h.Turn != "" && h.Model == "gpt-6.3-astra" && h.Agent == "" {
+		var input object
+		if canonjson.Unmarshal(h.Input, &input) == nil {
+			command := text(input, "command")
+			if key := guardRunKey(h.Cwd, command); key != "" {
+				detail["runKey"] = key
+				if len(input) == 1 && guardRead.MatchString(command) {
+					ticket = guardEvidenceTicket(ctx, db, h.Session, h.Turn, key)
+					ticket.command = command
+				}
+			}
+		}
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -216,7 +232,13 @@ func guardHook(ctx context.Context, db *sql.DB, in io.Reader) (object, error) {
 			return nil, err
 		}
 		if hold != "" {
-			detail["blockedBy"] = hold
+			if ticket.valid(ctx, tx, hold) && guardReadPath(h.Cwd, ticket.command) {
+				detail["evidenceRead"] = hold
+				detail["routeResponse"] = ticket.response
+				hold = ""
+			} else {
+				detail["blockedBy"] = hold
+			}
 		}
 	}
 	r, err := tx.ExecContext(ctx, `INSERT INTO observed(at,session,thread,turn,response,event,detail) VALUES(?,?,?,?,?,?,?)`, now(), h.Session, h.Thread, h.Turn, h.Response, h.Event, wire(detail))
@@ -244,7 +266,7 @@ func guardHook(ctx context.Context, db *sql.DB, in io.Reader) (object, error) {
 		return nil, err
 	}
 	if hold != "" {
-		reason := fmt.Sprintf("Model Guard incident %s requires review. No tools until the operator clears this session.", hold)
+		reason := fmt.Sprintf("Model Guard incident %s holds this session. No writes, network, delegation or compound commands. For read-only analysis after a verified account switch, retry only a previously authorized evidence read as /bin/cat /absolute/workspace/runs/project/run/file.json or /usr/bin/tail -n 50 /absolute/workspace/runs/project/run/file.log (one file per call, no shell syntax). If denied again, stop and report missing evidence. Do not infer a failed result from a blocked read.", hold)
 		return object{"hookSpecificOutput": object{"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}}, nil
 	}
 	return object{}, nil
@@ -407,6 +429,7 @@ func guardShow(ctx context.Context, db *sql.DB, id string) (object, error) {
 	}
 	rows.Close()
 	result["exposures"] = exposures
+	result["writerStopped"] = guardStopped(ctx, db, id) == nil
 	result["truncated"] = len(exposures) > 100
 	tools := []object{}
 	rows, err = db.QueryContext(ctx, `SELECT session,turn,at,event,detail FROM observed o WHERE session IN
@@ -426,6 +449,7 @@ func guardShow(ctx context.Context, db *sql.DB, id string) (object, error) {
 		if err := canonjson.Unmarshal([]byte(raw), &detail); err != nil {
 			return nil, err
 		}
+		delete(detail, "runKey")
 		tools = append(tools, object{"session": session, "turn": turn, "at": at, "event": event, "detail": detail})
 	}
 	result["recentTools"] = tools

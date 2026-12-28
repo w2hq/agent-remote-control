@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -213,7 +214,7 @@ func guardAttachARC(ctx context.Context, events []*guardEvent) {
 	}
 	rows, err := db.QueryContext(ctx, `SELECT e.incident,e.session,
  coalesce((SELECT thread FROM observed WHERE response=e.response AND response<>'' AND session=e.session LIMIT 1),''),
- json_extract(e.signal,'$.previous'), json_extract(o.detail,'$.tool')
+ json_extract(e.signal,'$.previous'), json_extract(o.detail,'$.tool'), o.at, json_extract(o.detail,'$.evidenceRead')
  FROM exposure e JOIN incidents i ON i.id=e.incident
  LEFT JOIN observed o ON e.held=1 AND o.session=e.session AND o.at>=e.at AND (i.resolved IS NULL OR o.at<=i.resolved)
  AND o.event IN ('PreToolUse','PostToolUse')
@@ -224,14 +225,17 @@ func guardAttachARC(ctx context.Context, events []*guardEvent) {
 	defer rows.Close()
 	for rows.Next() {
 		var incident, session, thread string
-		var previous, tool sql.NullString
-		if rows.Scan(&incident, &session, &thread, &previous, &tool) != nil {
+		var previous, tool, at, read sql.NullString
+		if rows.Scan(&incident, &session, &thread, &previous, &tool, &at, &read) != nil {
 			return
 		}
 		e := index[incident]
 		s := e.session(session, "")
 		if s == nil {
 			continue
+		}
+		if read.Valid && read.String == incident {
+			e.Journal = append(e.Journal, object{"at": guardTimestamp(at.String), "event": "evidence-read", "data": object{}})
 		}
 		if guardSession.MatchString(thread) {
 			s.Thread = thread
@@ -244,6 +248,9 @@ func guardAttachARC(ctx context.Context, events []*guardEvent) {
 		if name := guardCode(tool.String); name != "" && !slices.Contains(s.Tools, name) {
 			s.Tools = append(s.Tools, name)
 		}
+	}
+	for _, e := range events {
+		slices.SortStableFunc(e.Journal, func(a, b object) int { return cmp.Compare(guardTimestamp(a["at"]), guardTimestamp(b["at"])) })
 	}
 }
 
