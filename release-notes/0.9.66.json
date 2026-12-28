@@ -1,0 +1,7 @@
+[
+  {
+    "section": "fixes",
+    "en": "Model Guard can now send incident notifications through ARC Desktop. Antigravity reviews blocked by a permission denial report failure so the caller can stop polling.",
+    "zh-CN": "Model Guard 可以通过 ARC 桌面应用发送异常通知。Antigravity 复核因权限被拒而结束时，ARC 会返回失败原因，避免一直显示运行中。"
+  }
+]

@@ -78,6 +78,10 @@ func (s *DesktopService) openLink(raw string) {
 }
 
 func (s *DesktopService) notificationActivated(id string) {
+	if strings.HasPrefix(id, "guard:") {
+		mygo.RunOnMain(func() { s.show(nil) })
+		return
+	}
 	request, ok := strings.CutPrefix(id, "oauth:")
 	if ok && validOAuthRequest(request) {
 		mygo.RunOnMain(func() { s.show(&desktopMessage{"oauth:open", request}) })

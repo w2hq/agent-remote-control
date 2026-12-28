@@ -16,6 +16,9 @@ func guardControl(ctx context.Context, op string, input object) (object, error) 
 	}
 	row := obj(reply)
 	if failure := outcomeError(row); failure != nil {
+		if op == "agent_read" && text(failure, "outcome") == "failed" && strings.HasPrefix(text(failure, "message"), "ANTIGRAVITY_PERMISSION_DENIED:") {
+			return object{"state": "failed", "reason": "permission-denied"}, nil
+		}
 		return nil, errors.New(wire(failure))
 	}
 	return row, nil
@@ -222,6 +225,9 @@ func guardReadRequest(ctx context.Context, request string, handoff bool) (object
 	}
 	if state != "" {
 		result["state"] = state
+	}
+	if state == "failed" && row["reason"] == "permission-denied" {
+		result["reason"] = "permission-denied"
 	}
 	if session := text(row, "sessionId"); session != "" {
 		result["sessionId"] = session

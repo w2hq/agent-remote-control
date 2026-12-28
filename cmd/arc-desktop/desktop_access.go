@@ -84,7 +84,11 @@ func (s *DesktopService) desktopRequest(ctx context.Context, route, method strin
 		if !ok {
 			title = appName
 		}
-		err := notify(ctx, title, stringAt(body, "body"), "")
+		id := ""
+		if key := stringAt(body, "guardId"); key != "" && title == "Model Guard" {
+			id = "guard:" + key
+		}
+		err := notify(ctx, title, stringAt(body, "body"), id)
 		return object{"sent": true}, err
 	case route == "appearance" && runtime.GOOS == "darwin":
 		return s.requestAppearance(ctx, method, body)

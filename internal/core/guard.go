@@ -7,18 +7,21 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/whzxc/agent-remote-control/internal/canonjson"
 	"github.com/whzxc/agent-remote-control/internal/platform"
 )
 
-const guardUsage = "arc guard hook | report | status | list | show <incident> | resolve <incident> | review <incident> [--self-test] | result <incident> | inspect <review-receipt> | handoff <incident> [--self-test] | recovery <incident>"
+const guardUsage = "arc guard hook | report | status | list | show <incident> | notify <incident> | resolve <incident> | review <incident> [--self-test] | result <incident> | inspect <review-receipt> | handoff <incident> [--self-test] | recovery <incident>"
 
 var guardID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$`)
 var guardSession = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$`)
@@ -101,6 +104,18 @@ func runGuard(ctx context.Context, args []string, in io.Reader, out io.Writer) e
 	case len(args) >= 2 && guardID.MatchString(args[1]):
 		id := args[1]
 		switch {
+		case args[0] == "notify" && len(args) == 2:
+			input, readErr := stdinJSON(in)
+			if readErr != nil {
+				return readErr
+			}
+			message := strings.TrimSpace(text(input, "message"))
+			if message == "" || len(message) > 512 || strings.IndexFunc(message, unicode.IsControl) >= 0 {
+				return errors.New("expected a short single-line notification message")
+			}
+			result, err = forwardRequest(ctx, "permissions/notify", http.MethodPost, object{
+				"title": "Model Guard", "body": message + " · " + id[:min(8, len(id))], "guardId": id,
+			})
 		case args[0] == "resolve" && len(args) == 2:
 			_, err = db.ExecContext(ctx, `UPDATE incidents SET resolved=coalesce(resolved,?),updated=? WHERE id=?`, now(), now(), id)
 			if err == nil {
