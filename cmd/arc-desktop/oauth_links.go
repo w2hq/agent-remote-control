@@ -4,10 +4,20 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/egoist/mygo"
 )
+
+var guardIncidentID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$`)
+
+func guardLink(id string) *desktopMessage {
+	if !guardIncidentID.MatchString(id) {
+		return nil
+	}
+	return &desktopMessage{"guard:open", id}
+}
 
 func deepLink(raw, scheme string) (*desktopMessage, string) {
 	link, err := url.Parse(raw)
@@ -21,6 +31,10 @@ func deepLink(raw, scheme string) (*desktopMessage, string) {
 		return nil, ""
 	}
 	switch link.Host {
+	case "guard":
+		if len(params) == 1 && len(params["id"]) == 1 {
+			return guardLink(params.Get("id")), ""
+		}
 	case "ingress":
 		if id := params.Get("id"); id != "" {
 			return &desktopMessage{"ingress:edit", object{"id": id, "field": params.Get("field")}}, ""
@@ -78,8 +92,10 @@ func (s *DesktopService) openLink(raw string) {
 }
 
 func (s *DesktopService) notificationActivated(id string) {
-	if strings.HasPrefix(id, "guard:") {
-		mygo.RunOnMain(func() { s.show(nil) })
+	if incident, ok := strings.CutPrefix(id, "guard:"); ok {
+		if action := guardLink(incident); action != nil {
+			mygo.RunOnMain(func() { s.show(action) })
+		}
 		return
 	}
 	request, ok := strings.CutPrefix(id, "oauth:")

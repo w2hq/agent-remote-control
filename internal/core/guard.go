@@ -21,10 +21,25 @@ import (
 	"github.com/whzxc/agent-remote-control/internal/platform"
 )
 
-const guardUsage = "arc guard hook | report | status | list | show <incident> | notify <incident> | resolve <incident> | review <incident> [--self-test] | result <incident> | inspect <review-receipt> | handoff <incident> [--self-test] | recovery <incident>"
+const guardUsage = "arc guard hook | report | status | events | list | show <incident> | notify <incident> | resolve <incident> | review <incident> [--self-test] | result <incident> | inspect <review-receipt> | handoff <incident> [--self-test] | recovery <incident>"
 
 var guardID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$`)
 var guardSession = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$`)
+
+func openGuardSQLite(file string, options url.Values) (*sql.DB, error) {
+	path := filepath.ToSlash(file)
+	if path[0] != '/' {
+		path = "/" + path
+	}
+	address := url.URL{Scheme: "file", Path: path}
+	address.RawQuery = options.Encode()
+	db, err := sql.Open("sqlite", address.String())
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	return db, nil
+}
 
 func openGuard(ctx context.Context) (*sql.DB, error) {
 	dir := filepath.Join(root(), "guard")
@@ -42,17 +57,10 @@ func openGuard(ctx context.Context) (*sql.DB, error) {
 	if err = f.Close(); err != nil {
 		return nil, err
 	}
-	path := filepath.ToSlash(file)
-	if path[0] != '/' {
-		path = "/" + path
-	}
-	address := url.URL{Scheme: "file", Path: path}
-	address.RawQuery = url.Values{"_pragma": {"busy_timeout(3000)"}, "_txlock": {"immediate"}}.Encode()
-	db, err := sql.Open("sqlite", address.String())
+	db, err := openGuardSQLite(file, url.Values{"_pragma": {"busy_timeout(3000)"}, "_txlock": {"immediate"}})
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
 	var version int
 	err = db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version)
 	if err == nil && version == 0 {
@@ -85,6 +93,16 @@ PRAGMA user_version=1;`)
 func runGuard(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 || slices.Equal(args, []string{"--help"}) {
 		return outputLine(out, guardUsage)
+	}
+	if args[0] == "events" {
+		if len(args) != 1 {
+			return errors.New(guardUsage)
+		}
+		events, err := guardEvents(ctx)
+		if err != nil {
+			return err
+		}
+		return outputLine(out, wire(events))
 	}
 	db, err := openGuard(ctx)
 	if err != nil {

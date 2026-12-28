@@ -130,6 +130,8 @@ func guardStopped(ctx context.Context, db *sql.DB, key string) error {
 	return nil
 }
 
+var errGuardNoReservation = errors.New("no reserved request")
+
 func guardResult(ctx context.Context, db *sql.DB, key string, handoff bool) (object, error) {
 	list, err := guardList(ctx, db, key)
 	if err != nil {
@@ -140,7 +142,7 @@ func guardResult(ctx context.Context, db *sql.DB, key string, handoff bool) (obj
 		field = "handoff"
 	}
 	if len(list) != 1 || text(list[0], field) == "" {
-		return nil, errors.New("no reserved request")
+		return nil, errGuardNoReservation
 	}
 	return guardReadRequest(ctx, text(list[0], field), handoff)
 }

@@ -48,6 +48,7 @@ import { FilePath, ProjectLabel } from './ProjectPath';
 import { useTaskOrigins } from './taskCardOrigins';
 import { locale, t, translate, type Locale } from '../../i18n';
 import type { AgentPhase } from '../../types';
+import { guardRecords, openIncident, statusOf } from '../../guard/events';
 import './TaskCard.css';
 
 export type TaskCardData = Pick<HomepageTask, 'key' | 'agent' | 'session' | 'group'> &
@@ -313,7 +314,9 @@ type CardHeaderProps = {
   description?: string;
   titleId?: string;
   heading?: boolean;
-  trigger?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled' | 'id'> & { 'data-activity-session'?: string };
+  trigger?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled' | 'id'> & {
+    'data-activity-session'?: string;
+  };
   spec?: ReactNode;
   duration?: number;
   attention?: boolean;
@@ -404,7 +407,11 @@ export function formatTaskCardTime(
   const date = new Date(timestamp ?? NaN);
   if (!Number.isFinite(date.getTime())) return;
   return {
-    label: new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date),
+    label: new Intl.DateTimeFormat(language, {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(date),
     title: new Intl.DateTimeFormat(language, { dateStyle: 'full', timeStyle: 'long' }).format(date),
     dateTime: date.toISOString(),
   };
@@ -418,6 +425,31 @@ function TaskTime({ task, now, duration }: { task: TaskCardData; now: number; du
       {time.label}
     </time>
   );
+}
+
+export function useGuardTaskLink(task: TaskCardData) {
+  const guard = guardRecords.use();
+  const incident =
+    !task.deviceId &&
+    task.agent === 'codex' &&
+    guard.groups.find((g) =>
+      [g, ...g.related].some(
+        (e) => !e.corrected && e.sessions.some((s) => s.id === task.session.id || s.thread === task.session.id),
+      ),
+    );
+  return incident ? (
+    <button
+      type="button"
+      className="guard-task-link"
+      onClick={(e) => {
+        e.stopPropagation();
+        openIncident(incident.id);
+      }}
+    >
+      <Icon icon={ShieldAlert} size={13} />
+      Model Guard · {t('guard.' + statusOf(incident))}
+    </button>
+  ) : null;
 }
 
 export function TaskCardHeader({
@@ -445,7 +477,9 @@ export function TaskCardHeader({
     : undefined;
   const summary = task.session.dispatchSummary,
     tier = summary?.serviceTier?.trim();
+  const guardLink = useGuardTaskLink(task);
   const hasPills = Boolean(
+    guardLink ||
     metaAction ||
     spec ||
     summary?.model?.trim() ||
@@ -523,6 +557,7 @@ export function TaskCardHeader({
                   summary={task.session.dispatchSummary}
                 />
               )}
+              {guardLink}
               <ProjectLabel name={task.session.projectName} path={task.session.project} />
               {showTurnCount && (
                 <span className="task-card-turns">{t('timeline.turnCount', { count: task.session.turnCount })}</span>

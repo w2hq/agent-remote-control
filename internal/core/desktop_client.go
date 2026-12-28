@@ -36,6 +36,19 @@ func ConnectDesktop(owner func(context.Context, string, string, map[string]any) 
 }
 
 func (c *DesktopClient) Request(ctx context.Context, route, method string, body map[string]any) (any, error) {
+	// Keep Guard history and answers outside the shared management transport.
+	switch route {
+	case "guard/events":
+		if method != http.MethodGet || len(body) != 0 {
+			return nil, errors.New("invalid guard events request")
+		}
+		return guardEvents(ctx)
+	case "guard/answer":
+		if method != http.MethodPost {
+			return nil, errors.New("invalid guard answer request")
+		}
+		return guardEventAnswer(ctx, body)
+	}
 	return c.request(ctx, route, method, body)
 }
 

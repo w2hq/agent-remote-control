@@ -7,7 +7,9 @@ import CoordinationCenter, { centerReturn } from './coordination/CoordinationCen
 import { boardFocus, boardOpen, useBoardObservation } from './coordination/state';
 import { ingressPanel } from './state/overviewPanels';
 import { HomepageDisplay } from './display/Studio';
-import { ArrowLeft } from 'lucide-react';
+import GuardRecords from './guard/GuardRecords';
+import { guardRecords, needsAction, observeRecords, openIncident, selectedIncident } from './guard/events';
+import { History, ArrowLeft } from 'lucide-react';
 import { scenarioName } from './scenarioMode';
 import { captureRequest, type PanelRequest } from './acceptance';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -49,6 +51,9 @@ export default function App() {
     document.documentElement.dataset.privacy = String(privateMode);
   }, [privateMode]);
   const nav = navigation.use();
+  useEffect(observeRecords, []);
+  const records = guardRecords.use();
+  const pendingRecords = records.groups.filter(needsAction).length;
   const bulletinOpen = boardOpen.use();
   const returning = centerReturn.use(),
     connectionSelection = ingressPanel.use();
@@ -101,7 +106,7 @@ export default function App() {
   const modalOpen = layers.some((layer) => layer.kind === 'dialog');
   useBoardObservation(page === 'overview' && (!modalOpen || bulletinOpen));
   useEffect(() => {
-    localStorage.setItem('arc-page', page);
+    localStorage.setItem('arc-page', page === 'records' ? 'overview' : page);
   }, [page]);
   useLayoutEffect(() => {
     if ((page === 'relay-hosting' && !hosting) || (page === 'mcp-hub' && !mcp)) {
@@ -163,6 +168,7 @@ export default function App() {
         listen<{ id: string; panel?: PanelRequest }>('acceptance:snapshot', (e) => {
           void captureRequest(e.payload, () => navigate('overview'));
         }),
+        listen<string>('guard:open', (e) => openIncident(e.payload)),
         listen<string>(
           'oauth:open',
           external(t('connect.approveTitle'), (e: { payload: string }) => setOauthRequest({ id: e.payload })),
@@ -188,6 +194,11 @@ export default function App() {
             () => {
               if (e.payload === 'remote') {
                 openConnections();
+                return;
+              }
+              if (e.payload === 'logs' && guardRecords.get().available) {
+                selectedIncident.set(undefined);
+                navigate('records');
                 return;
               }
               if (['tasks', 'logs'].includes(e.payload)) {
@@ -223,6 +234,11 @@ export default function App() {
   useEffect(() => {
     const handle = (event: Event) => {
       const url = new URL((event as CustomEvent<string>).detail);
+      if (url.hostname === 'guard') {
+        const id = url.searchParams.get('id');
+        if (id && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(id)) openIncident(id);
+        return;
+      }
       requestExternalNavigation(
         t(
           url.hostname === 'oauth'
@@ -237,7 +253,10 @@ export default function App() {
           if (url.hostname === 'ingress') {
             navigation.set((old) => ({
               ...old,
-              ingressEdit: { id: url.searchParams.get('id') ?? '', field: url.searchParams.get('field') ?? '' },
+              ingressEdit: {
+                id: url.searchParams.get('id') ?? '',
+                field: url.searchParams.get('field') ?? '',
+              },
             }));
             navigate('overview');
           } else if (url.hostname === 'oauth') setOauthRequest({ id: url.searchParams.get('request') ?? '' });
@@ -263,9 +282,14 @@ export default function App() {
     return () => window.removeEventListener('arc:open-url', handle);
   }, []);
   const pages = [
+    ...(records.available ? [{ id: 'records' as const, label: t('records'), icon: History }] : []),
     { id: 'settings' as const, label: t('settings'), icon: Settings },
     { id: 'accounts' as const, label: t('platforms.title'), icon: Users },
-    { id: 'permissions' as const, label: t('permissionsTitle'), icon: ready ? ShieldCheck : ShieldAlert },
+    {
+      id: 'permissions' as const,
+      label: t('permissionsTitle'),
+      icon: ready ? ShieldCheck : ShieldAlert,
+    },
     ...(hosting ? [{ id: 'relay-hosting' as const, label: t('hosting.feature'), icon: Cloud }] : []),
     ...(mcp ? [{ id: 'mcp-hub' as const, label: t('mcp.title'), icon: Plug }] : []),
   ];
@@ -281,7 +305,13 @@ export default function App() {
         <ConnectionOverview visible={page === 'overview'} />
       </main>
       {page !== 'overview' &&
-        (page === 'mcp-hub' ? (
+        (page === 'records' ? (
+          <GuardRecords
+            expanded={sheetWide}
+            onToggleWidth={() => setSheetWide(!sheetWide)}
+            onClose={() => setPage('overview')}
+          />
+        ) : page === 'mcp-hub' ? (
           <McpHub
             expanded={sheetWide}
             onToggleWidth={() => setSheetWide(!sheetWide)}
@@ -369,13 +399,24 @@ export default function App() {
             data-panel-anchor
             data-page={item.id}
             data-hover-target={item.id}
-            aria-label={item.label}
+            aria-label={
+              item.id === 'records' && pendingRecords ? t('guard.pendingLabel', { count: pendingRecords }) : item.label
+            }
+            title={item.id === 'records' ? t('guard.title') : undefined}
             aria-pressed={page === item.id}
             onClick={() =>
-              layerStore.switchPanel(() => navigate(page === item.id ? 'overview' : item.id), page === item.id)
+              layerStore.switchPanel(() => {
+                if (item.id === 'records') selectedIncident.set(undefined);
+                navigate(page === item.id ? 'overview' : item.id);
+              }, page === item.id)
             }
           >
             <Icon icon={item.icon} size={20} />
+            {item.id === 'records' && pendingRecords > 0 && (
+              <span aria-hidden="true" className="guard-count">
+                {pendingRecords > 99 ? '99+' : pendingRecords}
+              </span>
+            )}
           </button>
         ))}
         <TuningControls available={page === 'overview' && !welcome && !modalOpen} />
@@ -432,7 +473,12 @@ export default function App() {
                   : old,
               );
             if (!newConnection.forSource && !newConnection.forSwitch)
-              navigation.set((old) => ({ ...old, page: 'overview', connectionsOpen: true, remoteConnectionId: id }));
+              navigation.set((old) => ({
+                ...old,
+                page: 'overview',
+                connectionsOpen: true,
+                remoteConnectionId: id,
+              }));
             connectionSetup.set(undefined);
           }}
         />

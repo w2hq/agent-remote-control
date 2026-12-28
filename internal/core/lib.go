@@ -128,6 +128,10 @@ func root() string {
 	if path, ok := os.LookupEnv("ARC_STATE_DIR"); ok {
 		return path
 	}
+	return defaultStateRoot()
+}
+
+func defaultStateRoot() string {
 	if runtime.GOOS == "windows" {
 		return filepath.Join(os.Getenv("LOCALAPPDATA"), "agent-remote-control")
 	}

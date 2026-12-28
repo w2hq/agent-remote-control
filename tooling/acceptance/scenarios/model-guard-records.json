@@ -1,0 +1,244 @@
+{
+  "theme": "light",
+  "language": "zh-CN",
+  "agents": [
+    "codex"
+  ],
+  "tasks": [
+    {
+      "agent": "codex",
+      "phase": "text",
+      "title": "界面可访问性检查",
+      "headline": "核对完成",
+      "completed": true
+    },
+    {
+      "agent": "codex",
+      "phase": "text",
+      "title": "导出数据核对",
+      "headline": "核对完成",
+      "completed": true
+    },
+    {
+      "agent": "codex",
+      "phase": "text",
+      "title": "构建日志整理",
+      "headline": "核对完成",
+      "completed": true
+    }
+  ],
+  "page": "records",
+  "guard": {
+    "available": true,
+    "online": true,
+    "events": [
+      {
+        "id": "a01300f1-demo",
+        "account": "pool1",
+        "label": "Pool 1",
+        "verdict": "confirmed",
+        "opened": 1784037600000,
+        "probe": "finished",
+        "quarantine": "configured",
+        "sessions": [
+          {
+            "id": "fixture-task-0",
+            "title": "界面可访问性检查",
+            "kind": "main"
+          }
+        ],
+        "alerts": [
+          {
+            "at": 1784037600000,
+            "created": 0.98,
+            "blocked": true,
+            "phase": "created",
+            "recovered": "ok"
+          }
+        ],
+        "prior": 1784037597600,
+        "journal": [
+          {
+            "event": "L0",
+            "at": 1784037600000,
+            "data": {
+              "created": 0.98,
+              "blocked": true,
+              "prelude": [
+                "response.metadata"
+              ]
+            }
+          },
+          {
+            "event": "quarantine",
+            "at": 1784037600500,
+            "data": {
+              "result": "configured"
+            }
+          },
+          {
+            "event": "healthy-route-observed",
+            "at": 1784037608500,
+            "data": {}
+          },
+          {
+            "event": "L1",
+            "at": 1784037610000,
+            "data": {
+              "top_p_status": "degraded",
+              "audio_status": "degraded"
+            }
+          },
+          {
+            "event": "L2",
+            "at": 1784037630000,
+            "data": {
+              "top": [
+                [
+                  "gpt-5.6-luna",
+                  97.2
+                ]
+              ],
+              "expected_group_pct": 0.7,
+              "valid": 3,
+              "thresholds": {
+                "luna_min": 0.9,
+                "astra_max": 0.05
+              }
+            }
+          },
+          {
+            "event": "verdict",
+            "at": 1784037631000,
+            "data": {
+              "verdict": "confirmed"
+            }
+          },
+          {
+            "event": "account-disabled",
+            "at": 1784037632500,
+            "data": {
+              "verified": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "bc004fe2-demo",
+        "account": "pool2",
+        "label": "Pool 2",
+        "verdict": "confirmed",
+        "opened": 1783951200000,
+        "probe": "finished",
+        "quarantine": "configured",
+        "sessions": [
+          {
+            "id": "fixture-task-1",
+            "title": "导出数据核对",
+            "kind": "main"
+          }
+        ],
+        "alerts": [
+          {
+            "at": 1783951200000,
+            "completed": 0.98,
+            "blocked": false,
+            "phase": "completed"
+          }
+        ],
+        "review": "completed",
+        "reviewDecision": "REPAIR",
+        "handoff": "completed",
+        "journal": [
+          {
+            "event": "L0",
+            "at": 1783951200000,
+            "data": {
+              "blocked": false,
+              "completed": 0.98
+            }
+          },
+          {
+            "event": "arc",
+            "at": 1783951201000,
+            "data": {
+              "held": true
+            }
+          },
+          {
+            "event": "review-state",
+            "at": 1783951300000,
+            "data": {
+              "decision": "REPAIR",
+              "state": "completed"
+            }
+          },
+          {
+            "event": "handoff-state",
+            "at": 1783951600000,
+            "data": {
+              "state": "completed"
+            }
+          }
+        ]
+      },
+      {
+        "id": "c065aba3-demo",
+        "account": "pool3",
+        "label": "Pool 3",
+        "verdict": "confirmed",
+        "opened": 1783864800000,
+        "probe": "finished",
+        "quarantine": "configured",
+        "sessions": [
+          {
+            "id": "fixture-task-2",
+            "title": "构建日志整理",
+            "kind": "compact"
+          }
+        ],
+        "alerts": [],
+        "review": "failed",
+        "journal": [
+          {
+            "event": "review-state",
+            "at": 1783864811000,
+            "data": {
+              "state": "failed",
+              "reason": "permission-denied"
+            }
+          }
+        ]
+      },
+      {
+        "id": "sample-linked",
+        "account": "pool2",
+        "verdict": "confirmed",
+        "probe": "linked",
+        "opened": 1783951300000,
+        "parent": "bc004fe2-demo",
+        "closed": 1783951400000,
+        "corrected": true,
+        "sessions": [],
+        "alerts": [],
+        "journal": [
+          {
+            "event": "scope-correction",
+            "at": 1783951400000,
+            "data": {}
+          }
+        ]
+      }
+    ]
+  },
+  "viewports": [
+    {
+      "width": 1000,
+      "height": 760
+    },
+    {
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

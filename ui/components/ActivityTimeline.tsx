@@ -13,6 +13,7 @@ import {
   EmptyTaskBody,
   TaskCard as TaskListCard,
   TaskCardHeader,
+  useGuardTaskLink,
   TaskCardScrollRow,
   localTaskCard,
 } from './ui/TaskCard';
@@ -527,6 +528,7 @@ function ActivityTimelineContent({
     },
     state === 'running' ? 'running' : state === 'needsYou' ? 'needs-me' : 'recent',
   );
+  const guardLink = useGuardTaskLink(card);
   const editableSpec = !readOnlyBrowser && !external && agent === 'codex' && validId && !timeline?.readOnly;
   const hasLatestSpec = Boolean(
     latestSummary?.model ||
@@ -679,6 +681,7 @@ function ActivityTimelineContent({
               </div>
               <div className="task-detail-chips">
                 <StatePill state={state}>{t(`detail.state.${state}`)}</StatePill>
+                {guardLink}
                 {specChoice}
                 <ProjectLabel name={projectName} path={projectPath} />
                 {selectedTurnTag}

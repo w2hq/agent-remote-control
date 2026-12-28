@@ -53,6 +53,8 @@ import { taskPanelSnapshot } from './state/taskPanel';
 type TimelineRow = Pick<AgentTimelineEntry, 'type' | 'status'> & Partial<AgentTimelineEntry>;
 
 type Fixture = {
+  guard?: import('./guard/events').Snapshot;
+  guardDetail?: string;
   coldTaskPreviews?: boolean;
   homepage?: { mode: 'topology' | 'tasks'; check?: string; remoteTaskCount?: number };
   deviceLink?: DeviceFixture;
@@ -184,6 +186,8 @@ export function scenarioResponse(path: string, method: string, body?: unknown): 
   }
 }
 function respondToScenario(path: string, method: string, body?: unknown): unknown {
+  if (path === 'guard/events') return responses[path] ?? { available: false, online: false, events: [] };
+  if (path === 'guard/answer') return { state: 'completed', answer: 'The review found no additional writes.' };
   if (path === 'task-settings' && method === 'PUT') {
     const setting = (body as Pick<Status, 'desktopRecovery'>).desktopRecovery;
     const status = responses.status as Status;
@@ -1426,6 +1430,7 @@ export async function installScenario(name: string) {
     ),
   };
   responses = {
+    'guard/events': fixture.guard,
     dispatchModels: fixture.dispatchModels,
     reviewUnavailable: fixture.reviewUnavailable,
     ...timelines,
@@ -1475,7 +1480,7 @@ export async function installScenario(name: string) {
     if (task.previewFailure) responses[`preview-failure/fixture-task-${index}`] = true;
     if (task.previewDelayMs) responses[`preview-delay/fixture-task-${index}`] = task.previewDelayMs;
   });
-  if (name.startsWith('agent-platform-') || fixture.deviceLink) setPrivacy(false);
+  if (name.startsWith('agent-platform-') || fixture.deviceLink || fixture.guard) setPrivacy(false);
   accountResponse =
     ['accounts', 'source-panel'].includes(name) || name.startsWith('agent-platform-')
       ? accountScenario(status, sources, name)
@@ -1554,6 +1559,7 @@ export async function installScenario(name: string) {
     }
     if (fixture.sourceSetup) onboarding.set(fixture.sourceSetup);
     if (fixture.connectionSetup) connectionSetup.set(fixture.connectionSetup);
+    if (fixture.guardDetail) (await import('./guard/events')).selectedIncident.set(fixture.guardDetail);
     if (fixture.page)
       navigation.set({
         page: fixture.page,

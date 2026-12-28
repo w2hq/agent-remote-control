@@ -1,0 +1,7 @@
+[
+  {
+    "section": "features",
+    "en": "When Model Guard is connected, Records groups related findings into incident briefs with task links, probe evidence, account actions and review or recovery results. Click an ARC notification to open the matching incident.",
+    "zh-CN": "接入 Model Guard 后，可在「记录」中查看历史事件简报、关联任务、检测证据、账号处置及复核与接力结果。相关记录按事件合并，点击 ARC 通知可直达对应详情。"
+  }
+]

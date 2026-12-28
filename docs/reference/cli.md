@@ -18,6 +18,8 @@ Optional fields are `phase` (`created`, `completed`, `json` or `callback`), nume
 A hold denies subsequent native `PreToolUse` events in the session, including its subagents. It cannot interrupt a running program, an existing PTY or calls that bypass the hook.
 
 Use `arc guard status`, `arc guard list` and `arc guard show ID` for coverage, affected turns and recent tool activity.
+Use `arc guard events` to read local Model Guard history, including imported incidents, linked findings, account actions and probe summaries. The optional integration appears under **Records → Model Guard** when connected. Select an incident to read its timeline or open a linked task. Desktop notifications and `agent-remote-control://guard?id=ID` open that incident directly. Use the full incident ID.
+
 Use `arc guard notify ID` with a single-line JSON message such as `{"message":"Review needed"}` on stdin to notify the local operator through ARC Desktop. It requires a running desktop with notification permission. A denied Antigravity review returns `state=failed` and `reason=permission-denied`.
 From the authorized working directory, `arc guard review ID` submits a held incident for an Antigravity Neon review.
 `arc guard result ID` reads the original receipt and review. Check its state and answer before resuming work.
