@@ -336,6 +336,9 @@ func executeCoordinationMessage(ctx context.Context, request operationRequest) (
 		if caller := localAntigravityCallerTarget(ctx.Value(&localControlCallerKey)); caller != "" && (!specified || raw != nil) {
 			target = caller
 		}
+		if localAntigravityAmbiguous(ctx) && (!specified || raw != nil) {
+			return nil, errors.New("MESSAGE_ROUTE_CALLER_UNAVAILABLE: " + localReceiptCallerHint)
+		}
 		if !specified && target == "" {
 			if localAntigravitySource(request.source.profile) {
 				return nil, errors.New("MESSAGE_ROUTE_CALLER_UNAVAILABLE: " + localReceiptCallerHint)

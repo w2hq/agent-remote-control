@@ -64,6 +64,16 @@ func inheritNotificationBinding(ctx context.Context, thread, previous, turn stri
 		return err
 	}
 	b["target"], b["channel"], b["title"], b["scopeStartedAt"] = prior["target"], prior["channel"], prior["title"], notificationScopeStarted(prior)
+	if prior["localReceipt"] == true {
+		b["localReceipt"], b["localReceiptReason"] = prior["localReceipt"], prior["localReceiptReason"]
+	}
+	if parseAntigravityDaemonAffinity(b["localDaemon"]) == nil {
+		if inherited := parseAntigravityDaemonAffinity(prior["localDaemon"]); inherited != nil {
+			if data := inherited.object(); data != nil {
+				b["localDaemon"] = data
+			}
+		}
+	}
 	dispatchSetSection(b, "causedBy")["continuationOf"] = previous
 	if err := persistNotificationBinding(b); err != nil {
 		return err

@@ -231,6 +231,10 @@ func recoverNotificationDeliveries() error {
 	for _, b := range rows {
 		for _, raw := range arr(b["deliveries"]) {
 			d := obj(raw)
+			if d["status"] == "sending" && d["error"] == "binding-changed" {
+				d["status"], d["nextAttemptAt"] = "failed", 0
+				continue
+			}
 			if notificationDeliveryNeedsRecovery(d) {
 				failures := uintOr(d["failures"], 0) + 1
 				d["failures"], d["status"], d["nextAttemptAt"] = failures, "pending", notificationClock().Unix()+notificationDeliveryBackoff(failures)
@@ -256,6 +260,9 @@ func recoverNotificationDeliveries() error {
 }
 
 func notificationDeliveryNeedsRecovery(d object) bool {
+	if d["status"] == "sending" && d["error"] == "binding-changed" {
+		return true
+	}
 	return uintOr(d["failures"], 0) < 6 &&
 		(d["status"] == "sending" || d["status"] == "failed" && (d["error"] == nil ||
 			slices.Contains([]string{"delivery-failed-or-unconfirmed", "wake-limit", "disabled"}, text(d, "error"))))

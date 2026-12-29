@@ -320,7 +320,28 @@ func localMCP(ctx context.Context, ingress string, input io.Reader, output io.Wr
 	if port == 0 || port > 65535 {
 		return errors.New("Invalid Core port")
 	}
-	return stdioConnection(ctx, port, text(meta, "token"), ingress, input, output, func(refreshCtx context.Context) (uint64, string, error) {
+	var resolveDaemon func() (*antigravityDaemonAffinity, bool)
+	if ingress == "local-antigravity" {
+		var mu sync.Mutex
+		var cached *antigravityDaemonAffinity
+		resolveDaemon = func() (*antigravityDaemonAffinity, bool) {
+			mu.Lock()
+			if cached != nil && cached.PID > 0 && cached.ProcessStart != "" {
+				result := *cached
+				mu.Unlock()
+				return &result, false
+			}
+			mu.Unlock()
+			found, unresolved := resolveCurrentAntigravityDaemon(os.Getenv, os.Getpid())
+			if found != nil && found.PID > 0 && found.ProcessStart != "" {
+				mu.Lock()
+				cached = found
+				mu.Unlock()
+			}
+			return found, unresolved
+		}
+	}
+	return stdioConnectionWithMeta(ctx, port, text(meta, "token"), ingress, input, output, func(refreshCtx context.Context) (uint64, string, error) {
 		fresh, _, err := discoverLocal(refreshCtx)
 		if err != nil {
 			return 0, "", err
@@ -330,7 +351,7 @@ func localMCP(ctx context.Context, ingress string, input io.Reader, output io.Wr
 			return 0, "", errors.New("Invalid Core port")
 		}
 		return nextPort, text(fresh, "token"), nil
-	})
+	}, resolveDaemon)
 }
 
 func init() {

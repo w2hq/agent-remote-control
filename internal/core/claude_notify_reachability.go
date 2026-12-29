@@ -45,7 +45,12 @@ func notificationReachabilityControl(ctx context.Context, r operationRequest, so
 	}
 	channel := notificationTargetChannel(target)
 	if channel == antigravityReceiptChannel && localSourceCredential(r.source.profile) {
-		result := localReceiptProjection(target, "", settings, localAntigravityTransportReady())
+		reason := ""
+		ready := localAntigravityTransportReadyFor(localAntigravityDaemon(ctx))
+		if localAntigravityAmbiguous(ctx) {
+			reason, ready = "daemon-ambiguous", false
+		}
+		result := localReceiptProjection(target, reason, settings, ready)
 		result["channel"] = channel
 		result["next"] = object{"via": "query", "op": "notify_status", "args": object{"target": target}}
 		return result, nil
@@ -327,7 +332,7 @@ func verifyNotificationTarget(ctx context.Context, source, target, channel strin
 	if channel == "antigravity-session" {
 		body += "\nCall notification_ack with target " + target + " and code " + code + "."
 	}
-	delivery := deliverNotificationSession(ctx, channel, profile, target, body)
+	delivery := deliverNotificationSession(ctx, channel, profile, target, localAntigravityDaemon(ctx), body)
 	missing := delivery != nil && notificationSessionNotFound(delivery.Error())
 	var account object
 	if missing && channel == "claude-session" {

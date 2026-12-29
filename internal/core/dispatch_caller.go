@@ -36,6 +36,14 @@ func attachDispatchCaller(ctx context.Context, row object) {
 	if caller := obj(ctx.Value(&localControlCallerKey)); caller != nil {
 		row["caller"] = caller
 	}
+	if daemon := localAntigravityDaemon(ctx); daemon != nil {
+		if data := daemon.object(); data != nil {
+			row["localDaemon"] = data
+		}
+	}
+	if localAntigravityAmbiguous(ctx) {
+		row["localDaemonAmbiguous"] = true
+	}
 }
 
 func cliDispatchRequest(op string, args object) object {
@@ -43,6 +51,15 @@ func cliDispatchRequest(op string, args object) object {
 	if localCallerOperation(op) || op == "messages" || op == "message_send" {
 		if caller := dispatchCallerFromEnvironment(os.Getenv); caller != nil {
 			body["caller"] = caller
+		}
+	}
+	if localCallerOperation(op) || op == "notify_control" {
+		if daemon, unresolved := resolveCurrentAntigravityDaemon(os.Getenv, os.Getpid()); daemon != nil {
+			if data := daemon.object(); data != nil {
+				body["localDaemon"] = data
+			}
+		} else if unresolved {
+			body["localDaemonUnresolved"] = true
 		}
 	}
 	return body

@@ -2,12 +2,34 @@ package core
 
 import (
 	"context"
-	"os"
 	"strings"
 )
 
 const antigravityReceiptChannel = "antigravity-session"
 const localReceiptCallerHint = "Install the ARC Antigravity plugin with arc cli plugin install antigravity, or dispatch with arc cli from your Antigravity conversation."
+
+func withLocalAntigravityDaemon(ctx context.Context, value any) context.Context {
+	return context.WithValue(ctx, &localAntigravityDaemonKey, parseAntigravityDaemonAffinity(value))
+}
+
+func localAntigravityDaemon(ctx context.Context) *antigravityDaemonAffinity {
+	if ctx == nil {
+		return nil
+	}
+	return parseAntigravityDaemonAffinity(ctx.Value(&localAntigravityDaemonKey))
+}
+
+func withLocalAntigravityAmbiguous(ctx context.Context, ambiguous bool) context.Context {
+	return context.WithValue(ctx, &localAntigravityAmbiguousKey, ambiguous)
+}
+
+func localAntigravityAmbiguous(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	ambiguous, _ := ctx.Value(&localAntigravityAmbiguousKey).(bool)
+	return ambiguous
+}
 
 func localSourceCredential(source any) bool {
 	return field(field(source, "credential"), "type") == "local"
@@ -86,6 +108,8 @@ func localReceiptProjection(target, reason string, settings object, transportRea
 		status = "suppressed"
 	case settings["notificationsEnabled"] == false:
 		status, reason = "suppressed", "disabled"
+	case reason == "daemon-ambiguous":
+		hint = localReceiptCallerHint
 	case target == "":
 		reason, hint = "caller-unavailable", localReceiptCallerHint
 	case !transportReady:
@@ -107,8 +131,7 @@ func localReceiptProjection(target, reason string, settings object, transportRea
 }
 
 func localAntigravityTransportReady() bool {
-	return antigravityAgentAPIBinary() != "" && (len(antigravityLiveDaemonEnvs()) != 0 ||
-		strings.TrimSpace(os.Getenv("ANTIGRAVITY_LS_ADDRESS")) != "" || os.Getenv("ARC_ANTIGRAVITY_AGENTAPI") != "")
+	return localAntigravityTransportReadyFor(nil)
 }
 
 func localNotificationTransportFailure(err error) bool {

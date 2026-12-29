@@ -196,6 +196,13 @@ func prepareNativeCodexSend(ctx context.Context, s *service, thread string) (str
 func init() {
 	registerRoute(http.MethodPost, "tasks/decision", func(ctx context.Context, s *service, body object, _ []string) (any, error) {
 		origin := object{"authType": "local", "ingressId": "local", "sourceId": "local"}
-		return decideCodexReceipt(withOrigin(ctx, origin), operationRequest{name: "receipt", source: requestSource{local: true}, service: s, args: body}, true)
+		value, err := decideCodexReceipt(withOrigin(ctx, origin), operationRequest{name: "receipt", source: requestSource{local: true}, service: s, args: body}, true)
+		if err != nil {
+			return nil, err
+		}
+		if row := obj(value); row != nil {
+			return publicReceipt(row), nil
+		}
+		return value, nil
 	})
 }

@@ -681,20 +681,26 @@ func (store *coordinationMessageStore) batches(now int64, cost *runtimeCost) ([]
 			return nil, err
 		}
 	}
+	batchKey := func(route *coordinationRoute) string {
+		if key := route.LocalDaemon.key(); key != "" {
+			return route.RouteID + "\x00" + key
+		}
+		return route.RouteID
+	}
 	groups := map[string][]coordinationMessageRow{}
 	for _, row := range store.data.Messages {
 		if cost != nil {
 			cost.rows.Add(1)
 		}
 		if row.Route != nil && row.Envelope["deliveryState"] == "pending" && store.deliveryDeadline(row) <= now {
-			groups[row.Route.RouteID] = nil
+			groups[batchKey(row.Route)] = nil
 		}
 	}
 	for _, row := range store.data.Messages {
 		if row.Route == nil || row.Envelope["deliveryState"] != "pending" {
 			continue
 		}
-		id := row.Route.RouteID
+		id := batchKey(row.Route)
 		if rows, ok := groups[id]; ok && len(rows) < 16 && (row.Route.LocalTarget == "" || row.Due <= now) {
 			groups[id] = append(rows, copyCoordinationMessageRow(row))
 		}

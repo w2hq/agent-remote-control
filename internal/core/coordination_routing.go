@@ -3,15 +3,17 @@ package core
 import "context"
 
 type coordinationRoute struct {
-	SourceID    string  `json:"sourceId"`
-	RouteID     string  `json:"routeId"`
-	Generation  string  `json:"generation"`
-	BindingID   *string `json:"bindingId"`
-	LocalTarget string  `json:"localTarget,omitempty"`
+	SourceID    string                     `json:"sourceId"`
+	RouteID     string                     `json:"routeId"`
+	Generation  string                     `json:"generation"`
+	BindingID   *string                    `json:"bindingId"`
+	LocalTarget string                     `json:"localTarget,omitempty"`
+	LocalDaemon *antigravityDaemonAffinity `json:"localDaemon,omitempty"`
 }
 
 func (r coordinationRoute) sameDestination(other coordinationRoute) bool {
-	return r.SourceID == other.SourceID && r.RouteID == other.RouteID && r.Generation == other.Generation
+	return r.SourceID == other.SourceID && r.RouteID == other.RouteID && r.Generation == other.Generation &&
+		sameAntigravityDaemonAffinity(r.LocalDaemon, other.LocalDaemon)
 }
 
 type coordinationRouteOutcome struct {

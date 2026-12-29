@@ -700,12 +700,25 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 	}
 	op := text(cause, "op")
 	local, target := localDispatchReceiptRoute(ctx, origin, args, op)
-	inheritLocalTarget := local && target == "" && args["purpose"] != "self-test" && (op == "codex_send" || op == "agent_send")
+	daemon := localAntigravityDaemon(ctx)
+	ambiguous := local && localAntigravityAmbiguous(ctx)
+	if ambiguous && args["purpose"] != "self-test" {
+		target = ""
+		daemon = nil
+	}
+	inheritLocalTarget := local && !ambiguous && target == "" && args["purpose"] != "self-test" && (op == "codex_send" || op == "agent_send")
 	if inheritLocalTarget && !created && bind["scopeEnd"] == nil && bind["continuationBound"] != true && localAutoReceipt(bind) {
-		target = text(bind, "target")
+		existingDaemon := parseAntigravityDaemonAffinity(bind["localDaemon"])
+		if daemon == nil || sameAntigravityDaemonAffinity(daemon, existingDaemon) {
+			target = text(bind, "target")
+			if daemon == nil {
+				daemon = existingDaemon
+			}
+		}
 	}
 	notify, specified := args["notify"]
 	name, channel := field(notify, "target"), field(notify, "channel")
+	previousDaemon := parseAntigravityDaemonAffinity(bind["localDaemon"])
 	if local {
 		name, channel, specified = nil, antigravityReceiptChannel, true
 		if target != "" {
@@ -714,6 +727,19 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 		bind["localReceipt"], bind["localReceiptReason"] = true, nil
 		if args["purpose"] == "self-test" {
 			bind["localReceiptReason"] = "self-test"
+		} else if ambiguous {
+			bind["localReceiptReason"] = "daemon-ambiguous"
+		}
+		if target != "" {
+			if daemon != nil {
+				if data := daemon.object(); data != nil {
+					bind["localDaemon"] = data
+				}
+			} else if !created && text(bind, "target") != target {
+				delete(bind, "localDaemon")
+			}
+		} else {
+			delete(bind, "localDaemon")
 		}
 	} else if origin["ingressId"] == "local-cli" && args["_device"] == nil && op != "" && !specified {
 		specified = true
@@ -722,11 +748,18 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 		if channel == nil {
 			channel = bind["channel"]
 		}
-		if bind["target"] != name || bind["channel"] != channel {
+		daemonChanged := local && !sameAntigravityDaemonAffinity(previousDaemon, parseAntigravityDaemonAffinity(bind["localDaemon"]))
+		if bind["target"] != name || bind["channel"] != channel || daemonChanged {
 			for _, line := range arr(bind["deliveries"]) {
 				d := obj(line)
-				if d["channel"] != "mcp-events" && d["status"] == "pending" {
+				if d["channel"] == "mcp-events" {
+					continue
+				}
+				switch d["status"] {
+				case "pending":
 					d["status"], d["error"] = "failed", "binding-changed"
+				case "sending":
+					d["error"] = "binding-changed"
 				}
 			}
 		}
@@ -764,7 +797,9 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 					continue
 				}
 				previousTarget := text(b, "target")
-				sameLocalRoute := local && previousTarget != "" && (inheritLocalTarget || target == previousTarget)
+				previousDaemon := parseAntigravityDaemonAffinity(b["localDaemon"])
+				sameLocalRoute := local && previousTarget != "" &&
+					(target == previousTarget || inheritLocalTarget && (daemon == nil || sameAntigravityDaemonAffinity(daemon, previousDaemon)))
 				if (specified && !sameLocalRoute) || localAutoReceipt(b) != local {
 					continue
 				}
@@ -778,6 +813,21 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 		if predecessor != nil {
 			bind["target"], bind["channel"], bind["title"] = predecessor["target"], predecessor["channel"], predecessor["title"]
 			bind["scopeStartedAt"] = uintOr(predecessor["scopeStartedAt"], uintOr(predecessor["createdAt"], 0)*1000)
+			if inheritLocalTarget {
+				if inherited := parseAntigravityDaemonAffinity(predecessor["localDaemon"]); inherited != nil {
+					if data := inherited.object(); data != nil {
+						bind["localDaemon"] = data
+					}
+				} else {
+					delete(bind, "localDaemon")
+				}
+			} else if parseAntigravityDaemonAffinity(bind["localDaemon"]) == nil {
+				if inherited := parseAntigravityDaemonAffinity(predecessor["localDaemon"]); inherited != nil {
+					if data := inherited.object(); data != nil {
+						bind["localDaemon"] = data
+					}
+				}
+			}
 			dispatchSetSection(bind, "causedBy")["continuationOf"] = predecessor["turnId"]
 		} else if (op == "codex_create" || op == "codex_send") && uintOr(args["_retryAttempt"], 0) == 0 {
 			for _, b := range rows {
@@ -864,7 +914,8 @@ func readNotification(ctx context.Context, thread, turn, since string) (object, 
 		if err != nil {
 			return nil, err
 		}
-		result := localReceiptProjection(text(bind, "target"), text(bind, "localReceiptReason"), settings, localAntigravityTransportReady())
+		result := localReceiptProjection(text(bind, "target"), text(bind, "localReceiptReason"), settings,
+			localAntigravityTransportReadyFor(parseAntigravityDaemonAffinity(bind["localDaemon"])))
 		result["sourceId"], result["channel"], result["deliveries"] = bind["sourceId"], bind["channel"], deliveries
 		return result, nil
 	}
@@ -901,7 +952,7 @@ func notificationSessionNotFound(message string) bool {
 	return strings.Contains(strings.ToLower(message), "session not found") || strings.Contains(message, "CLAUDE_SESSION_NOT_FOUND")
 }
 
-func deliverNotificationSession(ctx context.Context, channel, profile, target, body string) error {
+func deliverNotificationSession(ctx context.Context, channel, profile, target string, daemon *antigravityDaemonAffinity, body string) error {
 	settings, err := notificationSettings()
 	if err != nil {
 		return err
@@ -910,7 +961,7 @@ func deliverNotificationSession(ctx context.Context, channel, profile, target, b
 		return errors.New("NOTIFICATIONS_DISABLED")
 	}
 	if channel == "antigravity-session" {
-		return notificationAntigravitySend(ctx, target, body)
+		return notificationAntigravitySend(ctx, target, daemon, body)
 	}
 	output, err := runClaudeNotification(ctx, profile, notificationClaudeArguments(target, body))
 	if err != nil {
@@ -952,7 +1003,7 @@ func deliverAccountNotification(ctx context.Context, args object) (object, error
 	if err := notificationAccountBind(ctx, target, accountID); err != nil {
 		return nil, err
 	}
-	if err := deliverNotificationSession(ctx, notificationTargetChannel(target), accountID, target, body); err != nil {
+	if err := deliverNotificationSession(ctx, notificationTargetChannel(target), accountID, target, localAntigravityDaemon(ctx), body); err != nil {
 		return nil, err
 	}
 	return object{"accountId": accountID, "target": target, "deliveryStatus": "delivered",

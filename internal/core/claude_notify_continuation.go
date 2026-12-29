@@ -262,6 +262,13 @@ func adoptNotificationContinuation(b, observation object) error {
 	inherits := successor["explicit"] != true && successor["sourceId"] == b["sourceId"]
 	if inherits {
 		successor["target"], successor["channel"] = b["target"], b["channel"]
+		if parseAntigravityDaemonAffinity(successor["localDaemon"]) == nil {
+			if inherited := parseAntigravityDaemonAffinity(b["localDaemon"]); inherited != nil {
+				if data := inherited.object(); data != nil {
+					successor["localDaemon"] = data
+				}
+			}
+		}
 		for _, item := range arr(successor["deliveries"]) {
 			d := obj(item)
 			if d["status"] == "pending" && text(d, "target") == "" {

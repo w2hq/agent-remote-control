@@ -39,9 +39,13 @@ var decorateControlResult []func(context.Context, operationRequest, object)
 var onAuthenticatedControl []func(context.Context, requestSource)
 
 type localControlCallerContextKey struct{}
+type localAntigravityDaemonContextKey struct{}
+type localAntigravityAmbiguousContextKey struct{}
 type peerControlContextKey struct{}
 
 var localControlCallerKey localControlCallerContextKey
+var localAntigravityDaemonKey localAntigravityDaemonContextKey
+var localAntigravityAmbiguousKey localAntigravityAmbiguousContextKey
 var peerControlKey peerControlContextKey
 var mcpIngressKey struct{}
 
@@ -383,9 +387,9 @@ func localControl(ctx context.Context, service *service, source requestSource, b
 			envelope["requestId"] = deviceRequestID
 		}
 	}
-	if caller := validatedDispatchCaller(body["caller"]); caller != nil {
-		ctx = context.WithValue(ctx, &localControlCallerKey, caller)
-	}
+	ctx = context.WithValue(ctx, &localControlCallerKey, validatedDispatchCaller(body["caller"]))
+	ctx = withLocalAntigravityDaemon(ctx, body["localDaemon"])
+	ctx = withLocalAntigravityAmbiguous(ctx, body["localDaemonUnresolved"] == true)
 	return callTool(ctx, service, source, tool, envelope, nil)
 }
 
@@ -477,8 +481,12 @@ func dispatchMCP(ctx context.Context, service *service, source requestSource, re
 		if !exists {
 			payload = object{}
 		}
-		if caller := antigravityMCPLocalCaller(ctx, service, source, params, payload, id); caller != nil {
-			ctx = context.WithValue(ctx, &localControlCallerKey, caller)
+		if caller, daemon, ambiguous := antigravityMCPLocalCaller(ctx, service, source, params, payload, id); caller != nil || daemon != nil || ambiguous {
+			if caller != nil {
+				ctx = context.WithValue(ctx, &localControlCallerKey, caller)
+			}
+			ctx = withLocalAntigravityDaemon(ctx, daemon)
+			ctx = withLocalAntigravityAmbiguous(ctx, ambiguous)
 		}
 		if isMCPWait(request) {
 			started := time.Now()

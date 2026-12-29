@@ -164,8 +164,15 @@ func notificationStatus(_ context.Context, r operationRequest) (any, error) {
 		return nil, err
 	}
 	localSource := localSourceCredential(r.source.profile)
-	transportReady := localSource && localAntigravityTransportReady()
-	cacheKey := wire([]any{source, r.args, settings, transportReady})
+	var liveDaemons []antigravityDaemonRecord
+	daemonSnapshot := ""
+	transportReady := false
+	if localSource {
+		liveDaemons = antigravityLiveDaemonRecords()
+		daemonSnapshot = antigravityDaemonSnapshotKey(liveDaemons)
+		transportReady = localAntigravityTransportReadyWith(liveDaemons, nil)
+	}
+	cacheKey := wire([]any{source, r.args, settings, transportReady, daemonSnapshot})
 	controls, err := readStamp(notificationStatePath())
 	if err != nil {
 		return nil, err
@@ -227,6 +234,29 @@ func notificationStatus(_ context.Context, r operationRequest) (any, error) {
 	subscriptions, deliveries, targets, threads, unbound := []any{}, []any{}, []any{}, []any{}, []any{}
 	targetKeys := make(map[[2]string]bool)
 	localTargets := make(map[[2]string]bool)
+	localTargetCurrentReady := make(map[[2]string]bool)
+	localTargetCurrentUnavailable := make(map[[2]string]bool)
+	localTargetAnyReady := make(map[[2]string]bool)
+	localTargetAnyUnavailable := make(map[[2]string]bool)
+	recordLocalTargetReadiness := func(channel, target string, current, ready bool) {
+		if target == "" {
+			return
+		}
+		key := [2]string{channel, target}
+		if current {
+			if ready {
+				localTargetCurrentReady[key] = true
+			} else {
+				localTargetCurrentUnavailable[key] = true
+			}
+			return
+		}
+		if ready {
+			localTargetAnyReady[key] = true
+		} else {
+			localTargetAnyUnavailable[key] = true
+		}
+	}
 	totalDeliveries, hiddenRecovered, totalSubscriptions, shownBindings := 0, 0, 0, 0
 	ensure := func(channel, target string, local bool) {
 		if target != "" && (targetFilter == "" || targetFilter == target) {
@@ -272,10 +302,15 @@ func notificationStatus(_ context.Context, r operationRequest) (any, error) {
 			local := localAutoReceipt(b)
 			channel := text(b, "channel")
 			ensure(channel, text(b, "target"), local)
+			localReady := local && localAntigravityTransportReadyWith(liveDaemons, parseAntigravityDaemonAffinity(b["localDaemon"]))
+			isCurrent := b["scopeEnd"] == nil && b["continuationBound"] != true
+			if local {
+				recordLocalTargetReadiness(channel, text(b, "target"), isCurrent, localReady)
+			}
 			if !compact || b["turnId"] == latest["turnId"] {
 				turn := object{"turnId": b["turnId"], "channel": b["channel"], "target": b["target"], "causedBy": b["causedBy"], "diagnosis": notificationTurnDiagnosis(b)}
 				if local {
-					turn["notification"] = localReceiptProjection(text(b, "target"), text(b, "localReceiptReason"), settings, transportReady)
+					turn["notification"] = localReceiptProjection(text(b, "target"), text(b, "localReceiptReason"), settings, localReady)
 				}
 				turns = append(turns, turn)
 			}
@@ -290,11 +325,15 @@ func notificationStatus(_ context.Context, r operationRequest) (any, error) {
 				}
 				channel, target := text(d, "channel"), text(d, "target")
 				ensure(channel, target, local)
+				isPending := d["status"] == "pending" || d["status"] == "sending"
+				deliveryCurrent := isCurrent && channel == text(b, "channel") && target == text(b, "target")
+				if local {
+					recordLocalTargetReadiness(channel, target, deliveryCurrent, localReady)
+				}
 				if compact && d["taskState"] == "recovered" {
 					hiddenRecovered++
 					continue
 				}
-				isPending := d["status"] == "pending" || d["status"] == "sending"
 				recent := notificationDeliveryRecent(d, now)
 				if compact && !isPending && (!recent || b["turnId"] != latest["turnId"]) {
 					continue
@@ -419,7 +458,13 @@ func notificationStatus(_ context.Context, r operationRequest) (any, error) {
 		}) {
 			continue
 		}
-		target := localReceiptProjection(key[1], "", settings, transportReady)
+		ready := false
+		if localTargetCurrentReady[key] || localTargetCurrentUnavailable[key] {
+			ready = localTargetCurrentReady[key] && !localTargetCurrentUnavailable[key]
+		} else {
+			ready = localTargetAnyReady[key] && !localTargetAnyUnavailable[key]
+		}
+		target := localReceiptProjection(key[1], "", settings, ready)
 		rows := pending[key]
 		if rows == nil {
 			rows = []any{}
@@ -464,6 +509,9 @@ func notificationStatus(_ context.Context, r operationRequest) (any, error) {
 			return nil, err
 		}
 		until := notificationStatusDeadline(state, bindings, settings, now)
+		if localSource && (until == 0 || until > now+2) {
+			until = now + 2
+		}
 		notificationIndexes.Lock()
 		if len(index.statusViews) >= 32 {
 			clear(index.statusViews)

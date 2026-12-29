@@ -8,15 +8,17 @@ import (
 )
 
 type notificationCoordinationRoute struct {
-	SourceID    string  `json:"sourceId"`
-	RouteID     string  `json:"routeId"`
-	Generation  string  `json:"generation"`
-	BindingID   *string `json:"bindingId"`
-	LocalTarget string  `json:"localTarget,omitempty"`
+	SourceID    string                     `json:"sourceId"`
+	RouteID     string                     `json:"routeId"`
+	Generation  string                     `json:"generation"`
+	BindingID   *string                    `json:"bindingId"`
+	LocalTarget string                     `json:"localTarget,omitempty"`
+	LocalDaemon *antigravityDaemonAffinity `json:"localDaemon,omitempty"`
 }
 
 func (r notificationCoordinationRoute) sameDestination(other notificationCoordinationRoute) bool {
-	return r.SourceID == other.SourceID && r.RouteID == other.RouteID && r.Generation == other.Generation
+	return r.SourceID == other.SourceID && r.RouteID == other.RouteID && r.Generation == other.Generation &&
+		sameAntigravityDaemonAffinity(r.LocalDaemon, other.LocalDaemon)
 }
 
 type notificationCoordinationOutcome struct {
@@ -71,23 +73,24 @@ func notificationCoordinationDestination(state object, route notificationCoordin
 	return nil
 }
 
-func localNotificationCoordinationRoute(source string, authority object, target string) notificationCoordinationRoute {
+func localNotificationCoordinationRoute(source string, authority object, target string, daemon *antigravityDaemonAffinity) notificationCoordinationRoute {
 	return notificationCoordinationRoute{
 		SourceID: source, RouteID: notificationCoordinationRouteID(antigravityReceiptChannel, source, target), LocalTarget: target,
-		Generation: hash([]byte(wire([]any{"local-auto", authority["credential"], authority["ingressId"]}))),
+		LocalDaemon: parseAntigravityDaemonAffinity(daemon),
+		Generation:  hash([]byte(wire([]any{"local-auto", authority["credential"], authority["ingressId"]}))),
 	}
 }
 
-func resolveNotificationCoordination(state object, source string, authority object, target string, explicit *notificationCoordinationRoute) notificationCoordinationOutcome {
+func resolveNotificationCoordination(state object, source string, authority object, target string, explicit *notificationCoordinationRoute, daemon *antigravityDaemonAffinity) notificationCoordinationOutcome {
 	if localSourceCredential(authority) {
 		if explicit != nil && explicit.LocalTarget != "" {
-			if route := localNotificationCoordinationRoute(source, authority, explicit.LocalTarget); route.sameDestination(*explicit) {
+			if route := localNotificationCoordinationRoute(source, authority, explicit.LocalTarget, explicit.LocalDaemon); route.sameDestination(*explicit) {
 				return notificationCoordinationOutcome{explicit, "explicit-route"}
 			}
 			return notificationCoordinationOutcome{State: "local-route-changed"}
 		}
 		if explicit == nil && notificationTargetChannel(target) == antigravityReceiptChannel {
-			route := localNotificationCoordinationRoute(source, authority, target)
+			route := localNotificationCoordinationRoute(source, authority, target, daemon)
 			return notificationCoordinationOutcome{&route, "resolved"}
 		}
 		if localAntigravitySource(authority) && explicit == nil && target == "" {
@@ -132,7 +135,7 @@ func effectiveNotificationCoordinationRoute(ctx context.Context, source string, 
 	notificationEventOperation.Lock()
 	defer notificationEventOperation.Unlock()
 	state, err := readNotificationState()
-	return resolveNotificationCoordination(state, source, a, "", explicit), err
+	return resolveNotificationCoordination(state, source, a, "", explicit, localAntigravityDaemon(ctx)), err
 }
 
 func verifiedNotificationCoordinationTarget(ctx context.Context, source, raw string) (notificationCoordinationOutcome, error) {
@@ -144,10 +147,13 @@ func verifiedNotificationCoordinationTarget(ctx context.Context, source, raw str
 	if err != nil {
 		return notificationCoordinationOutcome{State: "invalid-claude-session"}, nil
 	}
+	if localAntigravityAmbiguous(ctx) && localSourceCredential(a) {
+		return notificationCoordinationOutcome{State: "local-caller-unavailable"}, nil
+	}
 	notificationEventOperation.Lock()
 	defer notificationEventOperation.Unlock()
 	state, err := readNotificationState()
-	return resolveNotificationCoordination(state, source, a, target, nil), err
+	return resolveNotificationCoordination(state, source, a, target, nil, localAntigravityDaemon(ctx)), err
 }
 
 func notificationCoordinationAdmission(state object, route notificationCoordinationRoute, a object, settings object, now int64) string {
@@ -186,11 +192,11 @@ func deliverNotificationCoordination(ctx context.Context, route notificationCoor
 		return notificationCoordinationOutcome{State: "cancelled"}, nil
 	}
 	if route.LocalTarget != "" {
-		expected := localNotificationCoordinationRoute(source, a, route.LocalTarget)
+		expected := localNotificationCoordinationRoute(source, a, route.LocalTarget, route.LocalDaemon)
 		if !localSourceCredential(a) || !expected.sameDestination(route) {
 			return notificationCoordinationOutcome{State: "cancelled"}, nil
 		}
-		return deliverLocalCoordination(ctx, route.LocalTarget, count)
+		return deliverLocalCoordination(ctx, route.LocalTarget, route.LocalDaemon, count)
 	}
 	at := notificationClock().Unix()
 	var channel, target, profile string
@@ -239,7 +245,7 @@ func deliverNotificationCoordination(ctx context.Context, route notificationCoor
 		labels[i] = "✉ mail"
 	}
 	status := "delivered"
-	if err := deliverNotificationSession(ctx, channel, profile, target, notificationDoorbell(labels)); err != nil {
+	if err := deliverNotificationSession(ctx, channel, profile, target, route.LocalDaemon, notificationDoorbell(labels)); err != nil {
 		recordLog("WARN", "Coordination delivery via "+channel+": "+err.Error(), nil)
 		status = "unconfirmed"
 	}
@@ -255,12 +261,12 @@ func deliverNotificationCoordination(ctx context.Context, route notificationCoor
 	return notificationCoordinationOutcome{State: status}, saveNotificationState(settings)
 }
 
-func deliverLocalCoordination(ctx context.Context, target string, count int) (notificationCoordinationOutcome, error) {
+func deliverLocalCoordination(ctx context.Context, target string, daemon *antigravityDaemonAffinity, count int) (notificationCoordinationOutcome, error) {
 	labels := make([]string, max(count, 0))
 	for i := range labels {
 		labels[i] = "✉ mail"
 	}
-	if err := deliverNotificationSession(ctx, antigravityReceiptChannel, "", target, notificationDoorbell(labels)); err != nil {
+	if err := deliverNotificationSession(ctx, antigravityReceiptChannel, "", target, daemon, notificationDoorbell(labels)); err != nil {
 		if err.Error() == "NOTIFICATIONS_DISABLED" {
 			return notificationCoordinationOutcome{State: "pending"}, nil
 		}

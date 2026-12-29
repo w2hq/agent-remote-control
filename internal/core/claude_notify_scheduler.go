@@ -124,14 +124,15 @@ func notifyQueue(d object, reason string) bool {
 type notificationDeliveryItem struct{ binding, delivery object }
 
 type notificationDestination struct {
-	source, channel, target string
-	local                   bool
+	source, channel, target, daemonKey string
+	local                              bool
 }
 
 type notificationDeliveryBatch struct {
 	notificationDestination
-	id    string
-	items []notificationDeliveryItem
+	id     string
+	daemon *antigravityDaemonAffinity
+	items  []notificationDeliveryItem
 }
 
 type notificationDeliveryAlert struct {
@@ -186,6 +187,11 @@ func prepareNotificationDeliveries(ctx context.Context, settings object, now int
 		for _, item := range arr(b["deliveries"]) {
 			d := obj(item)
 			if d["status"] == "sending" {
+				if d["error"] == "binding-changed" {
+					d["status"], d["nextAttemptAt"] = "failed", 0
+					dirty[i] = true
+					continue
+				}
 				d["status"] = "pending"
 				dirty[i] = true
 			}
@@ -261,7 +267,11 @@ func prepareNotificationDeliveries(ctx context.Context, settings object, now int
 				d["subscription"] = ""
 				dirty[i] = true
 			}
-			key := notificationDestination{source, channel, target, local}
+			var daemon *antigravityDaemonAffinity
+			if local && channel == antigravityReceiptChannel {
+				daemon = parseAntigravityDaemonAffinity(b["localDaemon"])
+			}
+			key := notificationDestination{source, channel, target, daemon.key(), local}
 			if len(current[key]) == 0 {
 				keys = append(keys, key)
 			}
@@ -293,6 +303,9 @@ func prepareNotificationDeliveries(ctx context.Context, settings object, now int
 		tokens := uintOr(t["tokens"], 0)
 		starved := false
 		batch := notificationDeliveryBatch{notificationDestination: key, id: id()}
+		if key.local && key.channel == antigravityReceiptChannel && len(eligible) > 0 {
+			batch.daemon = parseAntigravityDaemonAffinity(eligible[0].binding["localDaemon"])
+		}
 		for _, item := range eligible {
 			d := item.delivery
 			switch {
@@ -499,7 +512,15 @@ func settleNotificationBatch(ctx context.Context, batch notificationDeliveryBatc
 			if !batch.local {
 				rule = notificationThread(state, batch.source, text(b, "threadId"), now.Unix(), true)
 			}
+			bindingChanged := d["error"] == "binding-changed" ||
+				batch.channel != "mcp-events" && (b["target"] != batch.target || b["channel"] != batch.channel) ||
+				batch.local && batch.channel == antigravityReceiptChannel && parseAntigravityDaemonAffinity(b["localDaemon"]).key() != batch.daemonKey
 			switch {
+			case bindingChanged:
+				d["status"], d["error"], d["nextAttemptAt"] = "failed", "binding-changed", 0
+				if cancelReason == "" {
+					timing["finishedAt"], timing["sendMs"] = now.UnixMilli(), max(now.Sub(start).Milliseconds(), 0)
+				}
 			case cancelReason != "":
 				d["status"] = "pending"
 				notifyQueue(d, cancelReason)
@@ -592,8 +613,9 @@ func sendNotificationBatch(ctx context.Context, s *service, batch notificationDe
 			mode := notificationThreadMode(notificationThread(state, batch.source, text(b, "threadId"), start.Unix(), false), start.Unix())
 			remoteHeld := !batch.local && (sub == nil || !notificationSubscriptionActive(sub, start.UnixMilli()) ||
 				notificationSubscriptionMuted(sub, start.Unix()) || mode == "mute" || mode == "digest" && d["digest"] != true)
-			if b == nil || d == nil || !notificationAdmits(b, d) || remoteHeld || batch.local != localAutoReceipt(b) ||
-				batch.channel != "mcp-events" && (b["target"] != batch.target || b["channel"] != batch.channel) {
+			if b == nil || d == nil || d["error"] == "binding-changed" || !notificationAdmits(b, d) || remoteHeld || batch.local != localAutoReceipt(b) ||
+				batch.channel != "mcp-events" && (b["target"] != batch.target || b["channel"] != batch.channel) ||
+				batch.local && batch.channel == antigravityReceiptChannel && parseAntigravityDaemonAffinity(b["localDaemon"]).key() != batch.daemonKey {
 				reason = "control-changed"
 				if field(b["observation"], "conflict") != nil {
 					reason = "terminal-conflict"
@@ -631,7 +653,7 @@ func sendNotificationBatch(ctx context.Context, s *service, batch notificationDe
 	if access := readNotificationSourceAccess(batch.source); access.active && (!batch.local || access.local) {
 		if batch.channel == "mcp-events" {
 			outcome = notificationWebhookOutcome(ctx, s, sub, batch.items[0])
-		} else if err := deliverNotificationSession(ctx, batch.channel, profile, batch.target, notificationBatchMessage(batch.items)); err != nil {
+		} else if err := deliverNotificationSession(ctx, batch.channel, profile, batch.target, batch.daemon, notificationBatchMessage(batch.items)); err != nil {
 			recordLog("WARN", "Notification delivery via "+batch.channel+": "+err.Error(), nil)
 			outcome = notificationDeliveryOutcome{status: "failed", reason: err.Error(), retry: !batch.local || localNotificationTransportFailure(err)}
 		} else {

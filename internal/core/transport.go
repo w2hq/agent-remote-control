@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -463,7 +464,43 @@ func shouldRediscoverLocal(err error) bool {
 		strings.Contains(msg, "connection reset")
 }
 
+func attachLocalAntigravityMCPMeta(request object, resolveDaemon func() (*antigravityDaemonAffinity, bool)) object {
+	if resolveDaemon == nil || request["method"] != "tools/call" {
+		return request
+	}
+	params := obj(request["params"])
+	if params == nil {
+		return request
+	}
+	cloned := maps.Clone(request)
+	clonedParams := maps.Clone(params)
+	meta := maps.Clone(obj(clonedParams["_meta"]))
+	if meta == nil {
+		meta = object{}
+	}
+	delete(meta, "_arcAntigravityDaemon")
+	delete(meta, "_arcAntigravityDaemonUnresolved")
+	if daemon, unresolved := resolveDaemon(); daemon != nil {
+		if data := daemon.object(); data != nil {
+			meta["_arcAntigravityDaemon"] = data
+		}
+	} else if unresolved {
+		meta["_arcAntigravityDaemonUnresolved"] = true
+	}
+	if len(meta) > 0 {
+		clonedParams["_meta"] = meta
+	} else {
+		delete(clonedParams, "_meta")
+	}
+	cloned["params"] = clonedParams
+	return cloned
+}
+
 func stdioConnection(ctx context.Context, port uint64, token, ingress string, input io.Reader, output io.Writer, refresh func(context.Context) (uint64, string, error)) error {
+	return stdioConnectionWithMeta(ctx, port, token, ingress, input, output, refresh, nil)
+}
+
+func stdioConnectionWithMeta(ctx context.Context, port uint64, token, ingress string, input io.Reader, output io.Writer, refresh func(context.Context) (uint64, string, error), resolveDaemon func() (*antigravityDaemonAffinity, bool)) error {
 	var endpointMu sync.RWMutex
 	var refreshMu sync.Mutex
 	curPort, curToken := port, token
@@ -479,10 +516,11 @@ func stdioConnection(ctx context.Context, port uint64, token, ingress string, in
 		}
 		wait, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
+		forwarded := attachLocalAntigravityMCPMeta(request, resolveDaemon)
 		endpointMu.RLock()
 		p, tok := curPort, curToken
 		endpointMu.RUnlock()
-		result, err := sendLocalWithSSE(wait, p, tok, "mcp/"+url.PathEscape(ingress), http.MethodPost, request, writer)
+		result, err := sendLocalWithSSE(wait, p, tok, "mcp/"+url.PathEscape(ingress), http.MethodPost, forwarded, writer)
 		if refresh != nil && ctx.Err() == nil && shouldRediscoverLocal(err) {
 			refreshMu.Lock()
 			endpointMu.RLock()
@@ -498,7 +536,7 @@ func stdioConnection(ctx context.Context, port uint64, token, ingress string, in
 			}
 			refreshMu.Unlock()
 			if nextPort != p || nextTok != tok {
-				result, err = sendLocalWithSSE(wait, nextPort, nextTok, "mcp/"+url.PathEscape(ingress), http.MethodPost, request, writer)
+				result, err = sendLocalWithSSE(wait, nextPort, nextTok, "mcp/"+url.PathEscape(ingress), http.MethodPost, forwarded, writer)
 			}
 		}
 		if errors.Is(err, outputClosed) {

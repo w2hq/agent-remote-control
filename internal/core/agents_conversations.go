@@ -60,7 +60,7 @@ func readNativeAgentOperation(ctx context.Context, r operationRequest) (any, err
 		return nil, err
 	}
 	out := clone(task)
-	for _, key := range []string{"taskHost", "processSession", "tracking", "_turnLifecycle", "coordinationPending", "pendingInteractions", "nativeSession", "agentapiBinary"} {
+	for _, key := range []string{"taskHost", "processSession", "tracking", "_turnLifecycle", "coordinationPending", "pendingInteractions", "nativeSession", "agentapiBinary", "agentapiDaemon"} {
 		delete(out, key)
 	}
 	if output, settled := agentSettledOutput(task); settled {

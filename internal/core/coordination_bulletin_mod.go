@@ -314,8 +314,11 @@ func executeBulletin(ctx context.Context, request operationRequest) (object, err
 		if caller := localAntigravityCallerTarget(ctx.Value(&localControlCallerKey)); caller != "" {
 			target = caller
 		}
+		if localAntigravityAmbiguous(ctx) {
+			target = ""
+		}
 		source := reader.principal.SourceID
-		if target == "" && localAntigravitySource(request.source.profile) {
+		if target == "" && (localAntigravitySource(request.source.profile) || localAntigravityAmbiguous(ctx)) {
 			route = &coordinationRouteOutcome{state: "local-caller-unavailable"}
 		}
 		if target != "" {

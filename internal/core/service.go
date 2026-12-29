@@ -146,7 +146,14 @@ func panelTaskOperation(ctx context.Context, service *service, body object, sche
 			return nil, err
 		}
 	}
-	return executeOperation(withOrigin(ctx, source.origin), operationRequest{name, args, source, service, nil})
+	value, err := executeOperation(withOrigin(ctx, source.origin), operationRequest{name, args, source, service, nil})
+	if err != nil {
+		return nil, err
+	}
+	if row := obj(value); row != nil {
+		return publicReceipt(row), nil
+	}
+	return value, nil
 }
 
 func (s *service) mcp(ctx context.Context, ingress string, request object) (object, error) {

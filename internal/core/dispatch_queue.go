@@ -126,6 +126,14 @@ func enqueueCodexDispatch(s *service, args, receipt object) (object, error) {
 		if caller := validatedDispatchCaller(receipt["caller"]); caller != nil {
 			row["caller"] = caller
 		}
+		if daemon := parseAntigravityDaemonAffinity(receipt["localDaemon"]); daemon != nil {
+			if data := daemon.object(); data != nil {
+				row["localDaemon"] = data
+			}
+		}
+		if receipt["localDaemonAmbiguous"] == true {
+			row["localDaemonAmbiguous"] = true
+		}
 		if err := q.save(row); err != nil {
 			return nil, err
 		}
@@ -391,9 +399,9 @@ func dispatchQueuedCodex(ctx context.Context, s *service, row object) error {
 		args["_newTurn"], args["_expectedPreviousTurn"] = true, row["expectedPreviousTurn"]
 	}
 	ctx = withOrigin(ctx, obj(row["origin"]))
-	if caller := validatedDispatchCaller(row["caller"]); caller != nil {
-		ctx = context.WithValue(ctx, &localControlCallerKey, caller)
-	}
+	ctx = context.WithValue(ctx, &localControlCallerKey, validatedDispatchCaller(row["caller"]))
+	ctx = withLocalAntigravityDaemon(ctx, row["localDaemon"])
+	ctx = withLocalAntigravityAmbiguous(ctx, row["localDaemonAmbiguous"] == true)
 	if err := ctx.Err(); err != nil {
 		return err
 	}

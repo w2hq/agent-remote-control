@@ -17,11 +17,85 @@ import (
 )
 
 type antigravityDaemonRecord struct {
-	httpPort  uint16
-	httpsPort uint16
-	csrf      string
-	modTime   time.Time
-	path      string
+	pid          int
+	processStart string
+	httpPort     uint16
+	httpsPort    uint16
+	csrf         string
+	modTime      time.Time
+	path         string
+	kind         string
+}
+
+func antigravityExecutableStem(path string) string {
+	trimmed := strings.TrimSpace(path)
+	if trimmed == "" {
+		return ""
+	}
+	normalized := strings.ReplaceAll(trimmed, `\`, "/")
+	base := normalized
+	if idx := strings.LastIndexByte(normalized, '/'); idx >= 0 {
+		base = normalized[idx+1:]
+	}
+	lower := strings.ToLower(base)
+	return strings.TrimSuffix(lower, ".exe")
+}
+
+func antigravityDaemonExecutableAllowed(exe string) bool {
+	stem := antigravityExecutableStem(exe)
+	if stem == "" {
+		return false
+	}
+	return stem == "language_server" || strings.HasPrefix(stem, "language_server_") || strings.HasPrefix(stem, "language_server-") ||
+		stem == "agy" || strings.HasPrefix(stem, "agy_") || strings.HasPrefix(stem, "agy-") ||
+		stem == "antigravity" || strings.HasPrefix(stem, "antigravity_") || strings.HasPrefix(stem, "antigravity-")
+}
+
+func classifyAntigravityDaemonExe(daemonPath, exe, parentExe string) string {
+	lowerPath := strings.ToLower(strings.ReplaceAll(daemonPath, `\`, "/"))
+	if strings.Contains(lowerPath, "/.gemini/antigravity-cli/") {
+		return "cli"
+	}
+	lowerExe := strings.ToLower(strings.ReplaceAll(exe, `\`, "/"))
+	exeStem := antigravityExecutableStem(lowerExe)
+	if exeStem == "agy" || strings.HasPrefix(exeStem, "agy-") || strings.HasPrefix(exeStem, "agy_") {
+		return "cli"
+	}
+	if exeStem == "antigravity" || strings.HasPrefix(exeStem, "antigravity_") || strings.HasPrefix(exeStem, "antigravity-") {
+		if strings.Contains(exeStem, "ide") || strings.Contains(lowerExe, "/.gemini/antigravity-cli/") || strings.Contains(lowerExe, "/.gemini/bin/") {
+			return "cli"
+		}
+		return "desktop"
+	}
+	if exeStem == "language_server" || strings.HasPrefix(exeStem, "language_server_") || strings.HasPrefix(exeStem, "language_server-") {
+		parentStem := antigravityExecutableStem(parentExe)
+		if parentStem == "agy" || strings.HasPrefix(parentStem, "agy-") || strings.HasPrefix(parentStem, "agy_") ||
+			strings.Contains(parentStem, "antigravity ide") || strings.Contains(parentStem, "antigravity-ide") ||
+			strings.Contains(lowerExe, "/.gemini/antigravity-cli/") || strings.Contains(lowerExe, "/.gemini/bin/") {
+			return "cli"
+		}
+		return "desktop"
+	}
+	return ""
+}
+
+func classifyAntigravityDaemon(daemonPath string, pid int, exe string) string {
+	parentExe := ""
+	if ancestors := platform.ProcessAncestors(pid, 1); len(ancestors) > 0 {
+		parentExe = platform.ProcessExecutable(ancestors[0])
+	}
+	return classifyAntigravityDaemonExe(daemonPath, exe, parentExe)
+}
+
+func antigravityDaemonKindRank(kind string) int {
+	switch kind {
+	case "desktop":
+		return 0
+	case "cli":
+		return 2
+	default:
+		return 1
+	}
 }
 
 func antigravityDaemonRecords(home string) []antigravityDaemonRecord {
@@ -40,7 +114,11 @@ func antigravityDaemonRecords(home string) []antigravityDaemonRecord {
 			}
 			pid := uintOr(field(daemon, "pid"), 0)
 			csrf := text(daemon, "csrfToken")
-			if pid == 0 || pid > 1<<31-1 || strings.TrimSpace(csrf) == "" || platform.ProcessStart(int(pid)) == "" {
+			if pid == 0 || pid > 1<<31-1 || strings.TrimSpace(csrf) == "" {
+				continue
+			}
+			processStart, startTime, exe, alive := platform.ProcessInfo(int(pid))
+			if !alive || processStart == "" {
 				continue
 			}
 			httpPort := uintOr(field(daemon, "httpPort"), 0)
@@ -55,14 +133,31 @@ func antigravityDaemonRecords(home string) []antigravityDaemonRecord {
 			if record.httpPort == 0 && record.httpsPort == 0 {
 				continue
 			}
-			record.csrf, record.path = csrf, full
 			if info, err := entry.Info(); err == nil {
 				record.modTime = info.ModTime()
 			}
+			// Why: stale hub_*.json files outlive exited daemons; reject recycled PIDs created after the daemon file was written or belonging to unrelated executables.
+			if !startTime.IsZero() && !record.modTime.IsZero() && startTime.After(record.modTime.Add(2*time.Second)) {
+				continue
+			}
+			if !antigravityDaemonExecutableAllowed(exe) {
+				continue
+			}
+			kind := classifyAntigravityDaemon(full, int(pid), exe)
+			// Re-verify process identity after parent/executable inspection to close PID-reuse TOCTOU windows.
+			if platform.ProcessStart(int(pid)) != processStart {
+				continue
+			}
+			record.pid, record.processStart = int(pid), processStart
+			record.csrf, record.path = csrf, full
+			record.kind = kind
 			records = append(records, record)
 		}
 	}
 	slices.SortFunc(records, func(a, b antigravityDaemonRecord) int {
+		if c := cmp.Compare(antigravityDaemonKindRank(a.kind), antigravityDaemonKindRank(b.kind)); c != 0 {
+			return c
+		}
 		if c := b.modTime.Compare(a.modTime); c != 0 {
 			return c
 		}

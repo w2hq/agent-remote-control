@@ -128,7 +128,7 @@ func handleNotificationRetry(ctx context.Context, s *service, b, observed object
 	if origin == nil {
 		origin = object{"sourceId": b["sourceId"]}
 	}
-	receipt, err := submitNotificationRetry(withOrigin(ctx, origin), s, args)
+	receipt, err := submitNotificationRetry(withLocalAntigravityDaemon(withOrigin(ctx, origin), b["localDaemon"]), s, args)
 	if err == nil && receipt["state"] == "completed" && text(receipt, "turnId") != "" {
 		retry["status"], retry["successorTurnId"] = "continued", receipt["turnId"]
 		return true, updateNotificationRetry(b, retry, true)
