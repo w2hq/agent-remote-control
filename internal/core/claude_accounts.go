@@ -294,7 +294,7 @@ func captureClaudeBrowserURL(args []string) (bool, error) {
 	}
 	if len(args) == 1 {
 		if target := claudeAuthorizationURL(args[0]); target != "" {
-			return true, saveBytes(path, []byte(target))
+			return true, saveExternalBytes(path, []byte(target))
 		}
 	}
 	return true, errors.New("INVALID_CLAUDE_LOGIN_URL")

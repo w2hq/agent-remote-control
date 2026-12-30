@@ -202,7 +202,7 @@ func installSystemd() (object, error) {
 	}
 	unit += "EnvironmentFile=-" + env + "\n\n[Install]\nWantedBy=default.target\n"
 	path := filepath.Join(config, "systemd/user/agent-remote-control.service")
-	if err := saveBytes(path, []byte(unit)); err != nil {
+	if err := saveExternalBytes(path, []byte(unit)); err != nil {
 		return nil, err
 	}
 	return object{"unit": path, "environmentFile": env, "next": "systemctl --user daemon-reload && systemctl --user enable --now agent-remote-control.service", "linger": "loginctl enable-linger USER"}, nil

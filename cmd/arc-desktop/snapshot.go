@@ -50,13 +50,19 @@ func (s *DesktopService) captureSnapshot(ctx context.Context, body object) (any,
 		return nil, err
 	}
 	id := uuid.NewString()
-	out := fallback(stringAt(body, "out"), filepath.Join(core.DesktopStateDir(), "acceptance", id))
+	requestedOut := stringAt(body, "out")
+	out := fallback(requestedOut, filepath.Join(core.DesktopStateDir(), "acceptance", id))
 	if !filepath.IsAbs(out) {
 		return nil, errors.New("INVALID_ARGUMENT: out must be an absolute directory")
 	}
 	modelOnly := body["modelOnly"] == true
+	externalOut := requestedOut != ""
 	if !modelOnly {
-		if err := platform.PrivateDir(out); err != nil {
+		if externalOut {
+			if err := os.MkdirAll(out, 0o700); err != nil {
+				return nil, err
+			}
+		} else if err := platform.PrivateDir(out); err != nil {
 			return nil, err
 		}
 	}
@@ -109,14 +115,20 @@ func (s *DesktopService) captureSnapshot(ctx context.Context, body object) (any,
 		return object{"model": model, "instance": instance}, nil
 	}
 	modelPath := filepath.Join(out, "view-model.json")
-	if err := writeJSON(modelPath, model); err != nil {
+	writeModel := writeJSON
+	writeArtifact := writePrivate
+	if externalOut {
+		writeModel = writeExternalJSON
+		writeArtifact = writeExternalPrivate
+	}
+	if err := writeModel(modelPath, model); err != nil {
 		return nil, err
 	}
 	png, err := capturePNG(ctx, window)
 	var pngResult object
 	if err == nil {
 		path := filepath.Join(out, "snapshot.png")
-		if err := writePrivate(path, png); err != nil {
+		if err := writeArtifact(path, png); err != nil {
 			return nil, err
 		}
 		pngResult = object{"ok": true, "path": path}

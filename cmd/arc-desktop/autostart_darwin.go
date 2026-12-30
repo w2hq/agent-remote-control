@@ -73,7 +73,7 @@ func setAutostart(ctx context.Context, enabled bool) error {
 	if err != nil {
 		return err
 	}
-	if err := writePrivate(path, launchAgentXML(exe, core.DesktopStateDir())); err != nil {
+	if err := writeExternalPrivate(path, launchAgentXML(exe, core.DesktopStateDir())); err != nil {
 		return err
 	}
 	if bundleID != productionID {

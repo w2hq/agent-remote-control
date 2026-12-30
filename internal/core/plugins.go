@@ -431,7 +431,7 @@ func installAntigravityPlugin(client localClient) (object, error) {
 		}
 	}
 	if legacy != nil {
-		if err := save(client.path, legacy); err != nil {
+		if err := saveExternal(client.path, legacy); err != nil {
 			if backup == stage {
 				restored, restoreErr := platform.ExchangeDirectories(stage, dir)
 				if restored {

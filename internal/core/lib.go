@@ -195,14 +195,42 @@ func save(path string, value any) error {
 	return saveBytes(path, data)
 }
 
+func saveExternal(path string, value any) error {
+	data, err := canonjson.Marshal(value)
+	if err != nil {
+		return err
+	}
+	return saveExternalBytes(path, data)
+}
+
 func saveBytes(path string, data []byte) error {
+	return writeAtomicBytes(path, data, true)
+}
+
+func saveExternalBytes(path string, data []byte) error {
+	return writeAtomicBytes(path, data, false)
+}
+
+func writeAtomicBytes(path string, data []byte, privateParent bool) error {
 	parent := filepath.Dir(path)
 	before, _ := readStamp(parent)
-	if err := platform.PrivateDir(parent); err != nil {
+	if privateParent {
+		if err := platform.PrivateDir(parent); err != nil {
+			return fmt.Errorf("File operation failed at prepare-directory for %s: %w", parent, err)
+		}
+	} else if err := os.MkdirAll(parent, 0o700); err != nil {
 		return fmt.Errorf("File operation failed at prepare-directory for %s: %w", parent, err)
 	}
 	temp := strings.TrimSuffix(path, filepath.Ext(path)) + "." + id() + ".tmp"
-	file, err := os.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	var (
+		file *os.File
+		err  error
+	)
+	if privateParent {
+		file, err = os.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	} else {
+		file, err = platform.CreatePrivateFile(temp)
+	}
 	if err != nil {
 		return fmt.Errorf("File operation failed at write-temporary for %s: %w", temp, err)
 	}

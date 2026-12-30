@@ -195,7 +195,7 @@ func writeLocalRegistration(client localClient, expected object) error {
 		return errors.New("LOCAL_CONFIG_CONFLICT")
 	}
 	servers[localServerName] = expected
-	return save(client.path, row)
+	return saveExternal(client.path, row)
 }
 
 func installLocalAccess(ctx context.Context, s *service, target string) (object, error) {

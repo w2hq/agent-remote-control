@@ -370,7 +370,7 @@ function run(argv) {
 	base := filepath.Join(uninstallDataDir(home), "Trash")
 	files, info := filepath.Join(base, "files"), filepath.Join(base, "info")
 	for _, dir := range []string{files, info} {
-		if err := platform.PrivateDir(dir); err != nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
 	}
@@ -382,7 +382,16 @@ function run(argv) {
 	}
 	encoded := url.URL{Scheme: "file", Path: absolute}
 	content := fmt.Sprintf("[Trash Info]\nPath=%s\nDeletionDate=%s\n", encoded.EscapedPath(), time.Now().Format("2006-01-02T15:04:05"))
-	if err := os.WriteFile(infoFile, []byte(content), 0o666); err != nil {
+	file, err := platform.CreatePrivateFile(infoFile)
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.Write([]byte(content))
+	if writeErr == nil {
+		writeErr = file.Sync()
+	}
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		_ = os.Remove(infoFile)
 		return err
 	}
 	if err := os.Rename(path, filepath.Join(files, name)); err != nil {
