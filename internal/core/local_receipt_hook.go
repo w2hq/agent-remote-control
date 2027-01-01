@@ -30,23 +30,43 @@ type localHookCalls struct {
 	pending []localHookCall
 }
 
+func localHookOperation(envelope any) bool {
+	op := text(envelope, "op")
+	if op == "device" {
+		return localCallerOperation(text(field(envelope, "args"), "op"))
+	}
+	return localCallerOperation(op)
+}
+
 func localHookFingerprint(envelope any, generatedReceiptID string) string {
-	if !localCallerOperation(text(envelope, "op")) {
+	if !localHookOperation(envelope) {
 		return ""
 	}
+	op := text(envelope, "op")
 	args := obj(field(envelope, "args"))
 	if args == nil {
 		args = object{}
 	}
 	request := text(envelope, "requestId")
 	if request == "" || request == generatedReceiptID {
-		request = text(args, "requestId")
+		if op == "device" {
+			request = text(field(args, "args"), "requestId")
+		} else {
+			request = text(args, "requestId")
+		}
 	}
-	if request != "" && args["requestId"] == request {
+	if op == "device" {
+		if inner := obj(args["args"]); request != "" && inner["requestId"] == request {
+			args = maps.Clone(args)
+			inner = maps.Clone(inner)
+			delete(inner, "requestId")
+			args["args"] = inner
+		}
+	} else if request != "" && args["requestId"] == request {
 		args = maps.Clone(args)
 		delete(args, "requestId")
 	}
-	return hash([]byte(wire([]any{text(envelope, "op"), request, args})))
+	return hash([]byte(wire([]any{op, request, args})))
 }
 
 func (h *localHookCalls) prune(now time.Time) {

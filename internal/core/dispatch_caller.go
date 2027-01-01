@@ -46,14 +46,22 @@ func attachDispatchCaller(ctx context.Context, row object) {
 	}
 }
 
+func cliCallerTargetOp(op string, args object) string {
+	if op == "device" {
+		return text(args, "op")
+	}
+	return op
+}
+
 func cliDispatchRequest(op string, args object) object {
 	body := object{"op": op, "args": args}
-	if localCallerOperation(op) || op == "messages" || op == "message_send" {
+	targetOp := cliCallerTargetOp(op, args)
+	if localCallerOperation(targetOp) || op == "messages" || op == "message_send" {
 		if caller := dispatchCallerFromEnvironment(os.Getenv); caller != nil {
 			body["caller"] = caller
 		}
 	}
-	if localCallerOperation(op) || op == "notify_control" {
+	if localCallerOperation(targetOp) || op == "notify_control" {
 		if daemon, unresolved := resolveCurrentAntigravityDaemon(os.Getenv, os.Getpid()); daemon != nil {
 			if data := daemon.object(); data != nil {
 				body["localDaemon"] = data

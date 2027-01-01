@@ -159,16 +159,7 @@ func callToolInner(ctx context.Context, service *service, source requestSource, 
 			args["requestId"] = requestID
 		}
 	}
-	if localSourceCredential(source.profile) && dispatchMetricOp(name) && args["device"] == nil {
-		if notify := obj(args["notify"]); notify != nil && (notify["channel"] == nil || notify["channel"] == antigravityReceiptChannel) {
-			if target := explicitAntigravityNotificationTarget(notify); target != "" {
-				args = maps.Clone(args)
-				notify = maps.Clone(notify)
-				notify["channel"], notify["target"] = antigravityReceiptChannel, target
-				args["notify"] = notify
-			}
-		}
-	}
+	args = normalizeLocalAntigravityNotify(source, name, args)
 	if invalid := checkSchema("op", name, name, op["inputSchema"], args); invalid != nil {
 		return egressFailure(name, invalid)
 	}
@@ -192,6 +183,16 @@ func callToolInner(ctx context.Context, service *service, source requestSource, 
 			payload := maps.Clone(args)
 			delete(payload, "device")
 			forward = object{"device": args["device"], "op": name, "args": payload}
+		} else {
+			innerOp := text(args, "op")
+			if innerOp != "" && !devicePeerForbidden(innerOp) && innerOp != devicePeerTaskEvents && !policyAllows(source.policy, innerOp) {
+				return egressFailure(name, opUnavailable(innerOp))
+			}
+			if innerArgs := obj(args["args"]); innerArgs != nil {
+				normalized := normalizeLocalAntigravityNotify(source, innerOp, innerArgs)
+				forward = maps.Clone(args)
+				forward["args"] = normalized
+			}
 		}
 		result, err := remoteDeviceControl(ctx, service, source, tool, forward, field(envelope, "requestId"))
 		if err != nil {
@@ -348,6 +349,35 @@ func opUnavailable(name string) object {
 	return object{"code": "OP_UNAVAILABLE", "op": name, "message": "This op is disabled by the ingress policy or unavailable on this device. Call guide for enabled ops."}
 }
 
+func normalizeLocalAntigravityNotify(source requestSource, op string, args object) object {
+	if !localSourceCredential(source.profile) || !dispatchMetricOp(op) {
+		return args
+	}
+	notify := obj(args["notify"])
+	if notify == nil || (notify["channel"] != nil && notify["channel"] != antigravityReceiptChannel) {
+		return args
+	}
+	target := explicitAntigravityNotificationTarget(notify)
+	if target == "" {
+		return args
+	}
+	args = maps.Clone(args)
+	notify = maps.Clone(notify)
+	notify["channel"], notify["target"] = antigravityReceiptChannel, target
+	args["notify"] = notify
+	return args
+}
+
+func applyLocalControlDispatchDefaults(fields object, caller any, forwarded bool) {
+	localPush := localAntigravityCallerTarget(caller) != "" || explicitAntigravityNotificationTarget(fields["notify"]) != ""
+	if _, exists := fields["purpose"]; !exists && !localPush {
+		fields["purpose"] = "self-test"
+	}
+	if _, exists := fields["notify"]; !exists && forwarded && !localPush {
+		fields["notify"] = nil
+	}
+}
+
 func localControl(ctx context.Context, service *service, source requestSource, body object) object {
 	name := text(body, "op")
 	args, exists := body["args"]
@@ -365,15 +395,17 @@ func localControl(ctx context.Context, service *service, source requestSource, b
 	var deviceRequestID any
 	if fields := maps.Clone(obj(args)); fields != nil {
 		if dispatchMetricOp(name) {
-			localPush := fields["device"] == nil && (localAntigravityCallerTarget(body["caller"]) != "" || explicitAntigravityNotificationTarget(fields["notify"]) != "")
-			if _, exists := fields["purpose"]; !exists && !localPush {
-				fields["purpose"] = "self-test"
-			}
-			if _, exists := fields["notify"]; !exists && fields["device"] != nil {
-				fields["notify"] = nil
-			}
+			applyLocalControlDispatchDefaults(fields, body["caller"], fields["device"] != nil)
 		}
 		if name == "device" {
+			if dispatchMetricOp(inner) {
+				innerFields := maps.Clone(obj(fields["args"]))
+				if innerFields == nil {
+					innerFields = object{}
+				}
+				applyLocalControlDispatchDefaults(innerFields, body["caller"], true)
+				fields["args"] = innerFields
+			}
 			deviceRequestID = fields["requestId"]
 			delete(fields, "requestId")
 		}

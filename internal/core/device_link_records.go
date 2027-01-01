@@ -19,6 +19,7 @@ type deviceForwardRecord struct {
 	Op           string `json:"op"`
 	SourceID     string `json:"sourceId"`
 	SentAt       string `json:"sentAt"`
+	Order        uint64 `json:"order,omitempty"`
 	Outcome      string `json:"outcome"`
 	Digest       string `json:"digest"`
 	Notification any    `json:"notification"`
@@ -31,17 +32,19 @@ type deviceTaskAssociation struct {
 }
 
 type deviceRecords struct {
-	Forwards  []deviceForwardRecord   `json:"forwards"`
-	Tasks     []deviceTaskAssociation `json:"tasks"`
-	LastSeen  map[string]string       `json:"lastSeen"`
-	Facts     map[string]object       `json:"facts"`
-	taskIndex map[[2]string]string
+	Forwards    []deviceForwardRecord   `json:"forwards"`
+	Tasks       []deviceTaskAssociation `json:"tasks"`
+	LastSeen    map[string]string       `json:"lastSeen"`
+	Facts       map[string]object       `json:"facts"`
+	taskIndex   map[[2]string]bool
+	taskSources map[[3]string]bool
 }
 
 func openDeviceRecords(directory string) (deviceRecords, error) {
 	records := deviceRecords{
 		Forwards: []deviceForwardRecord{}, Tasks: []deviceTaskAssociation{},
-		LastSeen: map[string]string{}, Facts: map[string]object{}, taskIndex: map[[2]string]string{},
+		LastSeen: map[string]string{}, Facts: map[string]object{},
+		taskIndex: map[[2]string]bool{}, taskSources: map[[3]string]bool{},
 	}
 	data, err := os.ReadFile(filepath.Join(directory, "controller.json"))
 	if errors.Is(err, os.ErrNotExist) {
@@ -57,7 +60,8 @@ func openDeviceRecords(directory string) (deviceRecords, error) {
 		return records, errors.New("invalid device controller records")
 	}
 	for _, item := range records.Tasks {
-		records.taskIndex[[2]string{item.DeviceID, item.TaskID}] = item.SourceID
+		records.taskIndex[[2]string{item.DeviceID, item.TaskID}] = true
+		records.taskSources[[3]string{item.DeviceID, item.TaskID, item.SourceID}] = true
 	}
 	return records, nil
 }
@@ -76,7 +80,21 @@ func (records deviceRecords) clone() deviceRecords {
 	records.LastSeen = maps.Clone(records.LastSeen)
 	records.Facts = maps.Clone(records.Facts)
 	records.taskIndex = maps.Clone(records.taskIndex)
+	records.taskSources = maps.Clone(records.taskSources)
 	return records
+}
+
+func (records *deviceRecords) nextOrder() uint64 {
+	var highest uint64
+	for _, entry := range records.Forwards {
+		if entry.Order > highest {
+			highest = entry.Order
+		}
+	}
+	if uint64(len(records.Forwards)) > highest {
+		highest = uint64(len(records.Forwards))
+	}
+	return highest + 1
 }
 
 func (records *deviceRecords) record(entry deviceForwardRecord) {
@@ -95,9 +113,12 @@ func (records *deviceRecords) forward(request string) *deviceForwardRecord {
 	return nil
 }
 
-func (records *deviceRecords) taskSource(device, task string) (string, bool) {
-	source, known := records.taskIndex[[2]string{device, task}]
-	return source, known
+func (records *deviceRecords) hasTask(device, task string) bool {
+	return records.taskIndex[[2]string{device, task}]
+}
+
+func (records *deviceRecords) hasTaskSource(device, task, source string) bool {
+	return records.taskSources[[3]string{device, task, source}]
 }
 
 func (records *deviceRecords) associateReceipt(device, request string, value any) bool {
@@ -112,16 +133,27 @@ func (records *deviceRecords) associateReceipt(device, request string, value any
 func (records *deviceRecords) associate(device, source string, value any) bool {
 	changed := false
 	for _, task := range deviceResultTasks(value, 0) {
-		if _, known := records.taskSource(device, task); known {
+		if records.hasTaskSource(device, task, source) {
 			continue
 		}
 		for len(records.Tasks) >= deviceTaskCap {
 			old := records.Tasks[0]
-			delete(records.taskIndex, [2]string{old.DeviceID, old.TaskID})
 			records.Tasks = records.Tasks[1:]
+			delete(records.taskSources, [3]string{old.DeviceID, old.TaskID, old.SourceID})
+			stillKnown := false
+			for _, item := range records.Tasks {
+				if item.DeviceID == old.DeviceID && item.TaskID == old.TaskID {
+					stillKnown = true
+					break
+				}
+			}
+			if !stillKnown {
+				delete(records.taskIndex, [2]string{old.DeviceID, old.TaskID})
+			}
 		}
 		records.Tasks = append(records.Tasks, deviceTaskAssociation{device, task, source})
-		records.taskIndex[[2]string{device, task}] = source
+		records.taskIndex[[2]string{device, task}] = true
+		records.taskSources[[3]string{device, task, source}] = true
 		changed = true
 	}
 	return changed

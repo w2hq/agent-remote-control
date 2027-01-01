@@ -32,7 +32,18 @@ func hasNotificationDeviceBinding(device, task, turn string) (bool, error) {
 	return b != nil, err
 }
 
-func bindNotificationDevice(ctx context.Context, device, name, source, op string, args, result object) (bool, error) {
+func notificationDeviceBindingOwnership(device, task, turn string) (string, string, bool, error) {
+	if device == "" || task == "" || turn == "" {
+		return "", "", false, nil
+	}
+	b, err := readNotificationBinding(notificationDeviceKey(device, task), turn)
+	if err != nil || b == nil || field(b["device"], "id") != device {
+		return "", "", false, err
+	}
+	return text(b, "sourceId"), text(b["causedBy"], "requestId"), true, nil
+}
+
+func bindNotificationDevice(ctx context.Context, device, name, source, op, sentAt string, order uint64, args, result object) (bool, error) {
 	task, turn := notificationDeviceIdentity(result, 0)
 	if task == "" || turn == "" {
 		return false, nil
@@ -42,9 +53,35 @@ func bindNotificationDevice(ctx context.Context, device, name, source, op string
 	if args == nil {
 		args = object{}
 	}
+	bindOrigin := object{"sourceId": source}
+	if ingress := text(args, "ingressId"); ingress != "" {
+		bindOrigin["ingressId"] = ingress
+	} else if authority, err := readSourceAuthority(source); err == nil && text(authority, "ingressId") != "" {
+		bindOrigin["ingressId"] = authority["ingressId"]
+	}
+	caller := validatedDispatchCaller(args["caller"])
+	daemon := parseAntigravityDaemonAffinity(args["localDaemon"])
+	ambiguous := args["localDaemonAmbiguous"] == true
+	delete(args, "ingressId")
+	delete(args, "caller")
+	delete(args, "localDaemon")
+	delete(args, "localDaemonAmbiguous")
+	delete(args, "localContextCaptured")
+	delete(args, "taskId")
 	args["_device"] = object{"id": device, "name": name, "taskId": task}
-	ctx = withOrigin(ctx, object{"sourceId": source})
-	err := bindNotification(ctx, args, thread, turn, "", object{"op": op, "requestId": result["requestId"], "at": now()})
+	ctx = withOrigin(ctx, bindOrigin)
+	ctx = context.WithValue(ctx, &localControlCallerKey, caller)
+	ctx = withLocalAntigravityDaemon(ctx, daemon)
+	ctx = withLocalAntigravityAmbiguous(ctx, ambiguous)
+	dispatchAt := sentAt
+	if dispatchAt == "" {
+		dispatchAt = now()
+	}
+	cause := object{"op": op, "requestId": result["requestId"], "at": dispatchAt}
+	if order > 0 {
+		cause["order"] = order
+	}
+	err := bindNotification(ctx, args, thread, turn, "", cause)
 	if err == nil && op == "codex_resume" {
 		err = inheritNotificationBinding(ctx, thread, text(args, "previousTurnId"), turn)
 	}
@@ -64,8 +101,14 @@ func inheritNotificationBinding(ctx context.Context, thread, previous, turn stri
 		return err
 	}
 	b["target"], b["channel"], b["title"], b["scopeStartedAt"] = prior["target"], prior["channel"], prior["title"], notificationScopeStarted(prior)
-	if prior["localReceipt"] == true {
-		b["localReceipt"], b["localReceiptReason"] = prior["localReceipt"], prior["localReceiptReason"]
+	if value, ok := prior["localReceipt"].(bool); ok {
+		b["localReceipt"] = value
+		if value {
+			b["localReceiptReason"] = prior["localReceiptReason"]
+		} else {
+			delete(b, "localReceiptReason")
+			delete(b, "localDaemon")
+		}
 	}
 	if parseAntigravityDaemonAffinity(b["localDaemon"]) == nil {
 		if inherited := parseAntigravityDaemonAffinity(prior["localDaemon"]); inherited != nil {
@@ -165,7 +208,7 @@ func receiveNotificationDeviceEvent(ctx context.Context, s *service, device, sou
 			return nil
 		}
 		d := object{"key": "recovered:" + eventID, "target": text(b, "target"), "eventId": eventID, "createdAt": notificationClock().Unix(),
-			"state": "recovered", "taskState": "recovered", "status": "inbox-only", "recovery": event["recovery"], "channel": "claude-session"}
+			"state": "recovered", "taskState": "recovered", "status": "inbox-only", "recovery": event["recovery"], "channel": dispatchFirstString(b["channel"], "claude-session")}
 		if err := appendNotificationInbox(source, notificationEvent(b, d)); err != nil {
 			return err
 		}

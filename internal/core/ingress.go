@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -430,6 +431,34 @@ func (g *ingressGateway) restore(ctx context.Context, autostart bool) error {
 	return nil
 }
 
+func migrateLocalDevicePolicies(entries map[string]object) error {
+	path := filepath.Join(root(), "ingresses", "policy-migrations.json")
+	state := object{}
+	raw, err := load(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if existing := obj(raw); existing != nil {
+		state = existing
+	}
+	if state[localDeviceDefaultPolicyMigration] == true {
+		return nil
+	}
+	for id, entry := range entries {
+		if entry["transport"] != "local" || id != "local-antigravity" {
+			continue
+		}
+		if upgraded, ok := upgradeLegacyCommonDevicePolicy(entry["toolPolicy"]); ok {
+			entry["toolPolicy"] = upgraded
+			if err := saveIngressEntry(entry); err != nil {
+				return err
+			}
+		}
+	}
+	state[localDeviceDefaultPolicyMigration] = true
+	return save(path, state)
+}
+
 func startIngressGateway(ctx context.Context, owner *gatewayOwner) error {
 	raw, err := load(filepath.Join(root(), "ingresses/index.json"))
 	if err != nil {
@@ -441,6 +470,7 @@ func startIngressGateway(ctx context.Context, owner *gatewayOwner) error {
 	}
 	draftCtx, cancelDrafts := context.WithCancel(ctx)
 	g := &ingressGateway{ctx: draftCtx, owner: owner, entries: make(map[string]*networkIngress), drafts: make(map[string]*ingressDraft)}
+	loaded := make(map[string]object, len(index))
 	for _, row := range index {
 		id := str(row)
 		entry, err := loadIngressEntry(id)
@@ -453,7 +483,15 @@ func startIngressGateway(ctx context.Context, owner *gatewayOwner) error {
 			cancelDrafts()
 			return fmt.Errorf("Normalize ingress %s: %w", id, err)
 		}
-		if g.entries[id], err = newNetworkIngress(owner, entry); err != nil {
+		loaded[id] = entry
+	}
+	if err := migrateLocalDevicePolicies(loaded); err != nil {
+		cancelDrafts()
+		return fmt.Errorf("Migrate ingress device policies: %w", err)
+	}
+	for _, row := range index {
+		id := str(row)
+		if g.entries[id], err = newNetworkIngress(owner, loaded[id]); err != nil {
 			cancelDrafts()
 			return err
 		}

@@ -593,6 +593,9 @@ func keysOfNotificationThreads(values map[string][]object) []string {
 }
 
 func notificationControl(ctx context.Context, r operationRequest) (any, error) {
+	if r.source.origin["controlTransport"] == "peer" {
+		return nil, errors.New("DEVICE_PEER_FORBIDDEN: Peer-origin notification control cannot run on a member; manage notifications on the controller.")
+	}
 	source := text(r.source.origin, "sourceId")
 	if source == "" {
 		return nil, errors.New("SOURCE_REQUIRED")

@@ -392,6 +392,9 @@ func dispatchQueuedCodex(ctx context.Context, s *service, row object) error {
 	args := clone(obj(row["args"]))
 	delete(args, "sendMode")
 	args["requestId"], args["waitMs"], args["approval"] = row["dispatchRequestId"], 0, "approved"
+	if queueID := text(row, "queueId"); queueID != "" {
+		args["_queueId"] = queueID
+	}
 	steering := row["state"] == "steering"
 	if steering {
 		args["sendMode"], args["_expectedActiveTurn"] = "steer", row["expectedActiveTurn"]

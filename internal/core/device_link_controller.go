@@ -335,6 +335,9 @@ func (c *deviceController) admitForward(record deviceForwardRecord) (bool, error
 		return true, nil
 	}
 	next := c.records.clone()
+	if record.Order == 0 {
+		record.Order = next.nextOrder()
+	}
 	next.record(record)
 	if err := next.save(c.directory); err != nil {
 		return false, err
@@ -352,13 +355,15 @@ func (c *deviceController) forward(ctx context.Context, tool string, args object
 	if devicePeerForbidden(op) || op == "peer_task_events" {
 		return nil, errors.New("DEVICE_PEER_FORBIDDEN: A forwarded request cannot reach Device link or local management; query guide for device.")
 	}
-	inner := maps.Clone(obj(args["args"]))
+	origOp := op
+	origInner := obj(args["args"])
+	inner := maps.Clone(origInner)
 	if inner == nil {
 		inner = object{}
 	}
 	var notification any
 	if tool == "act" {
-		notification, err = deviceBindingArguments(op, inner)
+		notification, err = deviceBindingArguments(ctx, origin, op, inner)
 		if err != nil {
 			return nil, err
 		}
@@ -457,7 +462,7 @@ func (c *deviceController) forward(ctx context.Context, tool string, args object
 	failure := func(err error) (object, error) {
 		if write {
 			_ = c.changeRecords(func(records *deviceRecords) {
-				if row := records.forward(request); row != nil && row.Outcome == "sent" {
+				if row := records.forward(request); row != nil && row.DeviceID == device && row.Outcome == "sent" {
 					row.Outcome = "uncertain"
 				}
 			})
@@ -479,14 +484,31 @@ func (c *deviceController) forward(ctx context.Context, tool string, args object
 		return nil, deviceUncertain(request, device, "This write was already sent. Read its member receipt.")
 	}
 	failed := field(result, "isError") == true
+	fields := obj(value)
+	isReceiptOp := op == "receipt"
+	receiptMatches := isReceiptOp && fields != nil && text(fields, "requestId") == request
+	confirmedReceiptFailure := receiptMatches && deviceForwardTerminalFailureState(text(fields, "state"))
+	confirmedWriteFailure := write && !isReceiptOp && failed && !deviceForwardUnconfirmed(fields)
 	if err := c.changeRecords(func(records *deviceRecords) {
-		if row := records.forward(request); write && row != nil {
-			row.Outcome = "completed"
-			if failed {
-				row.Outcome = "failed"
+		if row := records.forward(request); row != nil && row.DeviceID == device {
+			if isReceiptOp {
+				if confirmedReceiptFailure {
+					row.Outcome = "failed"
+					row.Notification = nil
+				} else if !failed && receiptMatches && text(fields, "state") == "completed" {
+					row.Outcome = "completed"
+				}
+			} else if write {
+				row.Outcome = "completed"
+				if failed {
+					row.Outcome = "failed"
+					if confirmedWriteFailure {
+						row.Notification = nil
+					}
+				}
 			}
 		}
-		if op == "receipt" {
+		if isReceiptOp {
 			records.associateReceipt(device, request, value)
 		} else if write {
 			records.associate(device, source, value)
@@ -498,17 +520,91 @@ func (c *deviceController) forward(ctx context.Context, tool string, args object
 		if err := c.bindForwardResult(ctx, member, request, value); err != nil {
 			return failure(err)
 		}
+		if (write && !isReceiptOp || receiptMatches) && deviceForwardTerminalNoTurn(fields) {
+			if err := c.changeRecords(func(records *deviceRecords) {
+				if row := records.forward(request); row != nil && row.DeviceID == device {
+					row.Notification = nil
+				}
+			}); err != nil {
+				return failure(err)
+			}
+		}
 	}
 	if !failed {
-		if err := deviceAcknowledgeRead(ctx, device, source, op, obj(args["args"]), value); err != nil {
+		if err := deviceAcknowledgeRead(ctx, device, source, op, origInner, value); err != nil {
 			return nil, err
 		}
 	}
+	var sentAt string
+	if !failed && fields != nil {
+		c.recordsMu.Lock()
+		if row := c.records.forward(request); row != nil && row.DeviceID == device {
+			sentAt = row.SentAt
+		}
+		c.recordsMu.Unlock()
+	}
+	recomputeNext := !failed && projectForwardNotification(ctx, device, origin, origOp, origInner, fields, sentAt)
 	deviceQualifyActions(value, device)
-	if fields := obj(value); fields != nil {
+	if recomputeNext {
+		finalizeForwardNext(fields, origInner)
+	}
+	if fields != nil {
 		return egressTool(fields, failed), nil
 	}
 	return obj(result), nil
+}
+
+func projectForwardNotification(ctx context.Context, device string, origin object, op string, args, fields object, sentAt string) bool {
+	if fields == nil || fields["error"] != nil || outcomeError(fields) != nil || fields["notification"] == "bind-failed" {
+		return false
+	}
+	if !dispatchReceipt(fields) && fields["operation"] != "resume" {
+		return false
+	}
+	task, turn := notificationDeviceIdentity(fields, 0)
+	if task == "" || turn == "" {
+		return false
+	}
+	since := ""
+	if fields["operation"] == "create" || fields["operation"] == "send" {
+		since = sentAt
+	}
+	delivery, err := readNotification(withOrigin(ctx, origin), notificationDeviceKey(device, task), turn, since)
+	if err != nil {
+		fields["notificationError"] = err.Error()
+	} else if delivery != nil {
+		fields["notification"] = delivery
+	} else {
+		fields["notification"] = nil
+	}
+	if fields["state"] != "completed" || (!dispatchReceipt(fields) && !dispatchMetricOp(op)) {
+		return false
+	}
+	delete(fields, "next")
+	nextArgs := maps.Clone(args)
+	delete(nextArgs, "knownNextHash")
+	nextControl(fields, op, nextArgs, notificationPushAvailable(fields["notification"]))
+	return true
+}
+
+func finalizeForwardNext(fields, args object) {
+	if fields == nil {
+		return
+	}
+	if _, receipt := fields["requestId"].(string); !receipt {
+		return
+	}
+	next := obj(fields["next"])
+	if next == nil {
+		return
+	}
+	delete(next, "hash")
+	digest := hash([]byte(wire(next)))
+	if args["knownNextHash"] == digest && outcomeError(fields) == nil && obj(fields["error"]) == nil {
+		fields["next"] = object{"hash": digest, "unchanged": true}
+		return
+	}
+	next["hash"] = digest
 }
 
 func deviceQualifyActions(value any, device string) {

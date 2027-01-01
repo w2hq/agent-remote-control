@@ -493,8 +493,21 @@ func notificationEvent(bind, d object) object {
 		failure = d["taskError"]
 	}
 	title := notificationTaskTitle(bind)
+	causedBy := clone(obj(bind["causedBy"]))
+	if lastReq := text(bind, "lastDispatchRequestId"); lastReq != "" && text(causedBy, "requestId") != lastReq {
+		if causedBy == nil {
+			causedBy = object{}
+		}
+		causedBy["lastRequestId"] = lastReq
+	}
+	if lastQueue := text(bind, "lastDispatchQueueId"); lastQueue != "" && text(causedBy, "queueId") != lastQueue {
+		if causedBy == nil {
+			causedBy = object{}
+		}
+		causedBy["lastQueueId"] = lastQueue
+	}
 	event := object{"eventId": d["eventId"], "kind": kind, "project": bind["project"], "threadId": threadID, "taskId": taskID, "agent": agent,
-		"turnId": bind["turnId"], "title": title, "channel": d["channel"], "target": target, "causedBy": bind["causedBy"], "summary": notificationGlyph(d),
+		"turnId": bind["turnId"], "title": title, "channel": d["channel"], "target": target, "causedBy": causedBy, "summary": notificationGlyph(d),
 		"progress": d["progress"], "interaction": d["interaction"], "questionSummary": notificationQuestionPreview(obj(d["interaction"])), "routing": field(d["interaction"], "routing"),
 		"dispatches": d["dispatches"], "externalUserInputs": d["externalUserInputs"], "finalResponse": d["finalResponse"], "error": failure,
 		"reconciliation": d["reconciliation"], "continuation": d["continuation"], "recovery": d["recovery"], "ownership": owner, "next": next}
@@ -672,6 +685,54 @@ func applyNotificationRebind(bind, rule object) bool {
 	return changed
 }
 
+func notificationBindingOrder(bind object) uint64 {
+	if order := uintOr(bind["lastDispatchOrder"], 0); order > 0 {
+		return order
+	}
+	return uintOr(field(bind["causedBy"], "order"), 0)
+}
+
+func notificationBindingDispatchAt(bind object) string {
+	if at := text(bind, "lastDispatchAt"); at != "" {
+		return at
+	}
+	return text(bind["causedBy"], "at")
+}
+
+func notificationBindingNewerThanCause(bind, cause object) bool {
+	if bind == nil || cause == nil {
+		return false
+	}
+	inOrder, bOrder := uintOr(cause["order"], 0), notificationBindingOrder(bind)
+	if inOrder > 0 && bOrder > 0 {
+		return inOrder < bOrder
+	}
+	inAt, bAt := text(cause, "at"), notificationBindingDispatchAt(bind)
+	if inAt != "" && bAt != "" {
+		tIn, errIn := time.Parse(time.RFC3339Nano, inAt)
+		tB, errB := time.Parse(time.RFC3339Nano, bAt)
+		if errIn == nil && errB == nil && tIn.Before(tB) {
+			return true
+		}
+	}
+	return false
+}
+
+func notificationDispatchSuperseded(bind, cause object) bool {
+	if bind == nil || cause == nil {
+		return false
+	}
+	lastReq := text(bind, "lastDispatchRequestId")
+	if lastReq == "" {
+		lastReq = text(bind["causedBy"], "requestId")
+	}
+	inReq := text(cause, "requestId")
+	if inReq != "" && lastReq != "" && inReq == lastReq {
+		return true
+	}
+	return notificationBindingNewerThanCause(bind, cause)
+}
+
 func bindNotification(ctx context.Context, args object, thread, turn, cwd string, cause object) error {
 	if turn == "" {
 		return nil
@@ -692,6 +753,9 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 		case source:
 		default:
 			return errors.New("NOTIFICATION_SOURCE_MISMATCH")
+		}
+		if notificationDispatchSuperseded(bind, cause) {
+			return nil
 		}
 	}
 	now := notificationClock()
@@ -718,6 +782,7 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 	}
 	notify, specified := args["notify"]
 	name, channel := field(notify, "target"), field(notify, "channel")
+	wasLocal := !created && localAutoReceipt(bind)
 	previousDaemon := parseAntigravityDaemonAffinity(bind["localDaemon"])
 	if local {
 		name, channel, specified = nil, antigravityReceiptChannel, true
@@ -745,11 +810,19 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 		specified = true
 	}
 	if specified {
+		if !local {
+			if bind["localReceipt"] != nil || bind["channel"] == antigravityReceiptChannel {
+				bind["localReceipt"] = false
+			}
+			delete(bind, "localReceiptReason")
+			delete(bind, "localDaemon")
+		}
 		if channel == nil {
 			channel = bind["channel"]
 		}
+		modeChanged := !created && wasLocal != local
 		daemonChanged := local && !sameAntigravityDaemonAffinity(previousDaemon, parseAntigravityDaemonAffinity(bind["localDaemon"]))
-		if bind["target"] != name || bind["channel"] != channel || daemonChanged {
+		if bind["target"] != name || bind["channel"] != channel || daemonChanged || modeChanged {
 			for _, line := range arr(bind["deliveries"]) {
 				d := obj(line)
 				if d["channel"] == "mcp-events" {
@@ -782,6 +855,18 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 		}
 		bind["retry"] = object{"model": args["_retryModel"], "turn": args["_retryTurn"], "attempts": uintOr(args["_retryAttempt"], 0), "origin": origin}
 	}
+	if inOrder := uintOr(cause["order"], 0); inOrder > 0 {
+		bind["lastDispatchOrder"] = inOrder
+	}
+	if inAt := text(cause, "at"); inAt != "" {
+		bind["lastDispatchAt"] = inAt
+	}
+	if inReq := text(cause, "requestId"); inReq != "" {
+		bind["lastDispatchRequestId"] = inReq
+	}
+	if inQueue := text(cause, "queueId"); inQueue != "" {
+		bind["lastDispatchQueueId"] = inQueue
+	}
 	if bind["peerController"] != nil {
 		return persistNotificationBinding(bind)
 	}
@@ -796,6 +881,9 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 				if b["turnId"] == turn || b["sourceId"] != source || b["scopeEnd"] != nil || b["continuationBound"] == true {
 					continue
 				}
+				if notificationBindingNewerThanCause(b, cause) {
+					continue
+				}
 				previousTarget := text(b, "target")
 				previousDaemon := parseAntigravityDaemonAffinity(b["localDaemon"])
 				sameLocalRoute := local && previousTarget != "" &&
@@ -804,8 +892,12 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 					continue
 				}
 				at, previousAt := uintOr(b["createdAt"], 0), uintOr(predecessor["createdAt"], 0)
-				if predecessor == nil || at > previousAt || at == previousAt &&
-					(!local || text(b["causedBy"], "at") >= text(predecessor["causedBy"], "at")) {
+				bOrder, prevOrder := notificationBindingOrder(b), notificationBindingOrder(predecessor)
+				newerCandidate := predecessor == nil ||
+					(bOrder > 0 && prevOrder > 0 && bOrder > prevOrder) ||
+					((bOrder == 0 || prevOrder == 0) && (at > previousAt || at == previousAt &&
+						(!local || notificationBindingDispatchAt(b) >= notificationBindingDispatchAt(predecessor))))
+				if newerCandidate {
 					predecessor = b
 				}
 			}
@@ -831,7 +923,7 @@ func bindNotification(ctx context.Context, args object, thread, turn, cwd string
 			dispatchSetSection(bind, "causedBy")["continuationOf"] = predecessor["turnId"]
 		} else if (op == "codex_create" || op == "codex_send") && uintOr(args["_retryAttempt"], 0) == 0 {
 			for _, b := range rows {
-				if b["threadId"] == thread && b["turnId"] != turn && b["scopeEnd"] == nil {
+				if b["threadId"] == thread && b["turnId"] != turn && b["scopeEnd"] == nil && !notificationBindingNewerThanCause(b, cause) {
 					b["scopeEnd"] = "new-unrelated-dispatch"
 					if err := persistNotificationBinding(b); err != nil {
 						return err
@@ -1432,7 +1524,7 @@ func notificationCoordinationAttention() (object, error) {
 	return object{"problems": problems[:min(len(problems), 100)], "coverage": coverage}, nil
 }
 
-func recordNotificationResume(ctx context.Context, s *service, thread, previous, next string, configuration, observation object) error {
+func recordNotificationResume(ctx context.Context, s *service, thread, previous, next, requestID string, configuration, observation object) error {
 	if b, err := readNotificationBinding(thread, previous); err != nil {
 		return err
 	} else if b == nil {
@@ -1445,7 +1537,51 @@ func recordNotificationResume(ctx context.Context, s *service, thread, previous,
 	observed["nextTurnId"] = next
 	observed["nativeContinuation"] = object{"retry": object{"turnId": next, "trigger": "resume_interrupted_task",
 		"startedAt": notificationClock().Unix(), "configuration": configuration}}
-	return handleNotificationObservation(ctx, s, thread, previous, observed)
+	if err := handleNotificationObservation(ctx, s, thread, previous, observed); err != nil {
+		return err
+	}
+	notificationEventOperation.Lock()
+	defer notificationEventOperation.Unlock()
+	prior, err := readNotificationBinding(thread, previous)
+	if err != nil || prior == nil {
+		return err
+	}
+	successor, err := readNotificationBinding(thread, next)
+	if err != nil {
+		return err
+	}
+	if successor == nil {
+		successor = clone(prior)
+		successor["turnId"], successor["scopeStartedAt"], successor["createdAt"] = next, notificationScopeStarted(prior), notificationClock().Unix()
+		for _, key := range []string{"successor", "observation", "lifecycle", "lastDispatchOrder", "lastDispatchAt", "lastDispatchRequestId", "lastDispatchQueueId"} {
+			delete(successor, key)
+		}
+		successor["waiting"], successor["deliveries"] = []any{}, []any{}
+		successor["explicit"], successor["continuationBound"], successor["continuationUntil"] = false, false, 0
+		at := now()
+		cause := object{"op": "codex_resume", "at": at, "continuationOf": previous}
+		if requestID != "" {
+			cause["requestId"] = requestID
+			successor["lastDispatchRequestId"] = requestID
+		}
+		successor["lastDispatchAt"] = at
+		successor["causedBy"] = cause
+		if currentOrigin(ctx)["controlTransport"] == "peer" {
+			successor["peerController"], successor["target"] = prior["sourceId"], nil
+		}
+		if err := persistNotificationBinding(successor); err != nil {
+			return err
+		}
+	}
+	if prior["continuationBound"] != true {
+		prior["continuationBound"] = true
+		prior["successor"] = object{"turnId": next, "inherited": true, "reason": "resume_interrupted_task"}
+		if err := persistNotificationBinding(prior); err != nil {
+			return err
+		}
+	}
+	notificationSignal()
+	return nil
 }
 
 func notificationDiagnostics() object {

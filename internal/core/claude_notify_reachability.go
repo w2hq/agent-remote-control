@@ -38,6 +38,9 @@ func notificationRouteNext(action, target string) object {
 }
 
 func notificationReachabilityControl(ctx context.Context, r operationRequest, source string, settings object) (any, error) {
+	if r.source.origin["controlTransport"] == "peer" {
+		return nil, errors.New("DEVICE_PEER_FORBIDDEN: Peer-origin notification control cannot run on a member; manage notifications on the controller.")
+	}
 	action := text(r.args, "action")
 	target, err := notificationSessionID(text(r.args, "target"))
 	if err != nil {

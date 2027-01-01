@@ -53,7 +53,7 @@ func handleNotificationObservation(ctx context.Context, s *service, thread, turn
 			return err
 		}
 	}
-	if s != nil && notificationAgent(b) == "codex" && nativeState == "completed" && !notificationTerminal(text(b["observation"], "state")) &&
+	if s != nil && notificationAgent(b) == "codex" && nativeState == "completed" && b["device"] == nil && !notificationTerminal(text(b["observation"], "state")) &&
 		!notificationEmptyCompletion(b, observation) {
 		incoming["changes"] = nativeNotificationChanges(ctx, s, thread, turn)
 	}

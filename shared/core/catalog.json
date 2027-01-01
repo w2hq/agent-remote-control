@@ -10417,15 +10417,22 @@
         "group": "host",
         "requires": [],
         "presets": [
+          "common",
+          "readOnly",
           "profile-device"
-        ]
+        ],
+        "tier": "default",
+        "conditional": true
       },
       "device": {
         "group": "host",
         "requires": [],
         "presets": [
+          "common",
           "profile-device"
-        ]
+        ],
+        "tier": "default",
+        "conditional": true
       },
       "device_transfer": {
         "group": "host",

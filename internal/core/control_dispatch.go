@@ -353,7 +353,11 @@ func finishCodexDispatch(ctx context.Context, receipt, params object, cwd string
 	}
 	retry := maps.Clone(obj(receipt["arguments"]))
 	retry["_retryModel"], retry["_retryTurn"] = params["model"], retryTurnParams(params)
-	binding := bindNotification(ctx, retry, thread, turn, cwd, object{"op": "codex_" + text(receipt, "operation"), "at": receipt["createdAt"], "requestId": receipt["requestId"]})
+	cause := object{"op": "codex_" + text(receipt, "operation"), "at": receipt["createdAt"], "requestId": receipt["requestId"]}
+	if queueID := text(retry, "_queueId"); queueID != "" {
+		cause["queueId"] = queueID
+	}
+	binding := bindNotification(ctx, retry, thread, turn, cwd, cause)
 	recordNotificationBindingFailure(receipt, binding)
 	if err := recordNativeChangeBaseline(thread, turn, obj(receipt["turnBaseline"])); err != nil {
 		recordLog("WARN", err.Error(), nil)
@@ -647,7 +651,7 @@ func resumeCodexMutation(ctx context.Context, r operationRequest, row object) (o
 		recordLog("WARN", err.Error(), nil)
 	}
 	wait, _ := outcomeStatusObservation(thread, latest)
-	recordNotificationBindingFailure(row, recordNotificationResume(ctx, r.service, thread, previous, turn, config, wait))
+	recordNotificationBindingFailure(row, recordNotificationResume(ctx, r.service, thread, previous, turn, text(row, "requestId"), config, wait))
 	return object{"threadId": thread, "turnId": turn, "resumedFrom": previous, "executionOwner": owner}, nil
 }
 

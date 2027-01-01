@@ -79,16 +79,25 @@ func localAntigravityCallerTarget(caller any) string {
 }
 
 func localAutoReceipt(bind object) bool {
-	if bind["localReceipt"] == true {
-		return true
+	if value, ok := bind["localReceipt"].(bool); ok {
+		return value
 	}
 	return bind["channel"] == antigravityReceiptChannel && bind["device"] == nil && bind["peerController"] == nil &&
 		localNotificationSourceID(text(bind, "sourceId"))
 }
 
 func localDispatchReceiptRoute(ctx context.Context, origin, args object, op string) (bool, string) {
-	if !localCallerOperation(op) || args["_device"] != nil || !localNotificationSourceID(text(origin, "sourceId")) {
+	if !localCallerOperation(op) || origin["controlTransport"] == "peer" || !localNotificationSourceID(text(origin, "sourceId")) {
 		return false, ""
+	}
+	if notify, specified := args["notify"]; specified {
+		if notify == nil {
+			if args["purpose"] != "self-test" {
+				return false, ""
+			}
+		} else if explicitAntigravityNotificationTarget(notify) == "" {
+			return false, ""
+		}
 	}
 	target := localAntigravityCallerTarget(ctx.Value(&localControlCallerKey))
 	if target == "" {

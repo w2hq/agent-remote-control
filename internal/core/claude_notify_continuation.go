@@ -251,7 +251,7 @@ func adoptNotificationContinuation(b, observation object) error {
 	if successor == nil {
 		successor = clone(b)
 		successor["turnId"], successor["scopeStartedAt"], successor["createdAt"] = next, notificationScopeStarted(b), notificationClock().Unix()
-		for _, key := range []string{"successor", "observation", "lifecycle"} {
+		for _, key := range []string{"successor", "observation", "lifecycle", "lastDispatchOrder", "lastDispatchAt", "lastDispatchRequestId", "lastDispatchQueueId"} {
 			delete(successor, key)
 		}
 		successor["waiting"], successor["deliveries"] = []any{}, []any{}
@@ -262,6 +262,15 @@ func adoptNotificationContinuation(b, observation object) error {
 	inherits := successor["explicit"] != true && successor["sourceId"] == b["sourceId"]
 	if inherits {
 		successor["target"], successor["channel"] = b["target"], b["channel"]
+		if value, ok := b["localReceipt"].(bool); ok {
+			successor["localReceipt"] = value
+			if value {
+				successor["localReceiptReason"] = b["localReceiptReason"]
+			} else {
+				delete(successor, "localReceiptReason")
+				delete(successor, "localDaemon")
+			}
+		}
 		if parseAntigravityDaemonAffinity(successor["localDaemon"]) == nil {
 			if inherited := parseAntigravityDaemonAffinity(b["localDaemon"]); inherited != nil {
 				if data := inherited.object(); data != nil {

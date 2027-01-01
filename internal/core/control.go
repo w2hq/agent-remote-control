@@ -89,6 +89,7 @@ func runControlMutation(ctx context.Context, request operationRequest, name stri
 	}
 	payload := maps.Clone(args)
 	delete(payload, "waitMs")
+	delete(payload, "_queueId")
 	digest := hash([]byte(wire(object{"operation": name, "args": payload})))
 	session := text(request.service.metadata, "instance")
 	unlock := lockReceipt(key)
